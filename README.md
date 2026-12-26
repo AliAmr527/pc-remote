@@ -2,6 +2,17 @@
 
 Control your Windows PC from your phone over your home Wi-Fi. PC Remote runs in the background on Windows and serves a browser remote you can open in Safari or save to your iPhone’s Home Screen.
 
+## Download for Windows 11
+
+| Laptop or PC | Installer |
+| --- | --- |
+| Intel or AMD 64-bit processor | [Download x64](https://github.com/AliAmr527/pc-remote/releases/latest/download/PC-Remote-Windows-x64.zip) |
+| Windows on ARM, such as Snapdragon | [Download ARM64](https://github.com/AliAmr527/pc-remote/releases/latest/download/PC-Remote-Windows-ARM64.zip) |
+
+Extract the ZIP and double-click **Install PC Remote.cmd**. Both installers bundle .NET and include a setup guide. After setup, open **PC Remote Dashboard** from the Start menu to get your Wi-Fi link and pairing code.
+
+[Release notes and checksums](https://github.com/AliAmr527/pc-remote/releases/latest)
+
 ## Screenshots
 
 **Phone remote in Undercity and Candy Skies**
@@ -30,22 +41,24 @@ The screenshots use demo devices, addresses, and messages.
 
 Media controls depend on what the active Windows player supports.
 
-## Quick start
+## Build from source
 
 You’ll need Windows 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), and a trusted home network. The PC can use Ethernet to the same router as the phone.
 
-1. [Fork this repository](https://github.com/AliAmr527/pc-remote/fork) if you want to make your own changes, or clone it directly to try it.
+[Fork this repository](https://github.com/AliAmr527/pc-remote/fork) if you want to make your own changes, or clone it directly to try it.
 
-   ```powershell
-   git clone https://github.com/AliAmr527/pc-remote.git
-   cd pc-remote
-   dotnet build -c Release
-   & '.\Start PC Remote.cmd'
-   ```
+```powershell
+git clone https://github.com/AliAmr527/pc-remote.git
+cd pc-remote
+dotnet build -c Release
+& '.\Start PC Remote.cmd'
+```
 
-2. Open the [PC dashboard](http://127.0.0.1:8787/portal/) on the PC. Under **Connect your iPhone**, find the home network address and the eight-digit pairing code.
-3. Open that network address in Safari on your iPhone and enter the code. Keep **Remember this device** checked if you want it to survive app restarts.
-4. To add a Home Screen shortcut, tap **Share → Add to Home Screen** in Safari.
+## Connect your phone
+
+1. Open the [PC dashboard](http://127.0.0.1:8787/portal/) on the PC. Under **Connect your iPhone**, find the home network address and the eight-digit pairing code.
+2. Open that network address in Safari on your iPhone and enter the code. Keep **Remember this device** checked if you want it to survive app restarts.
+3. To add a Home Screen shortcut, tap **Share → Add to Home Screen** in Safari.
 
 If the phone cannot connect, check the PC’s network profile and the iPhone’s Wi-Fi network. When setting up Windows Firewall, use a private-profile inbound TCP rule for the PC Remote executable, port **8787**, and the local subnet. Guest Wi-Fi can isolate devices. [Windows Firewall guidance](https://learn.microsoft.com/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line)
 
