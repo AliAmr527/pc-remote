@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Guest Remote</title>
+  <link rel="icon" href="/remote.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/remote.css">
+  <link rel="stylesheet" href="/extra.css">
+  <link rel="stylesheet" href="/themes.css">
+  <script src="/chat.js" defer></script>
+  <script src="/guest/guest.js" defer></script>
+</head>
+<body class="extra">
+  <main>
+    <header class="extra-header"><h1>Guest Remote</h1><span id="guest-connection" class="connection" role="status">Connecting</span></header>
+    <section id="guest-pairing" class="pairing" hidden>
+      <h2>Enter a guest code</h2>
+      <form id="guest-pair">
+        <label for="code">Eight-digit code</label>
+        <input id="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required>
+        <button class="primary" type="submit">Connect</button>
+      </form>
+    </section>
+    <section id="guest-controls" class="extra-card" aria-labelledby="guest-controls-heading" hidden>
+      <div class="card-head"><h2 id="guest-controls-heading">Playback</h2><span id="guest-volume" class="muted"></span></div>
+      <div class="extra-actions"><button class="primary" type="button" data-command="media/play">Play</button><button type="button" data-command="media/pause">Pause</button></div>
+      <div class="extra-actions"><button type="button" data-command="volume/down" aria-label="Volume down">−</button><button type="button" data-command="volume/mute" id="guest-mute">Mute</button><button type="button" data-command="volume/up" aria-label="Volume up">+</button></div>
+    </section>
+    <p id="guest-notice" class="inline-status" role="status"></p>
+  </main>
+</body>
+</html>

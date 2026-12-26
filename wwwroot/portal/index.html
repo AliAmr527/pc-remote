@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9e6f3">
+  <title>PC Remote Dashboard</title>
+  <link rel="icon" href="/remote.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/remote.css">
+  <link rel="stylesheet" href="/chat.css">
+  <link rel="stylesheet" href="/portal/dashboard.css">
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script src="/nav.js" defer></script>
+  <script src="/chat.js" defer></script>
+  <script src="/portal/routines.js" defer></script>
+  <script src="/portal/dashboard.js" defer></script>
+</head>
+<body class="dashboard">
+  <main>
+    <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
+    <header class="dashboard-header">
+      <div>
+        <h1 class="app-title"><span class="app-mark" aria-hidden="true"><i></i><i></i><i></i></span>PC Remote Dashboard</h1>
+        <p id="computer"></p>
+      </div>
+      <span id="server-status" class="connection" role="status">Connecting</span>
+    </header>
+    <nav class="dashboard-nav" aria-label="Dashboard sections">
+      <a href="#devices-heading">Devices &amp; Chat</a>
+      <a href="#routine-heading">Routines</a>
+      <a href="#wake-heading">Wake-on-LAN</a>
+    </nav>
+
+    <div class="dashboard-layout">
+      <aside class="device-rail">
+        <section class="lan" aria-labelledby="network-heading">
+          <h2 id="network-heading">Connect your iPhone</h2>
+          <p class="pairing-help">Open a link below in Safari on your home Wi-Fi, then enter the pairing code.</p>
+          <ul id="addresses"></ul>
+          <div class="dashboard-pairing-code">
+            <div><span id="pair-code-label">Pairing code</span><code id="pair-code" aria-labelledby="pair-code-label">—</code></div>
+            <button id="copy-pair-code" type="button" disabled>Copy code</button>
+          </div>
+          <p id="pair-copy-status" class="inline-status" role="status"></p>
+        </section>
+        <section aria-labelledby="devices-heading">
+          <div class="rail-heading"><h2 id="devices-heading">Paired devices</h2><span id="online-count"></span></div>
+          <p id="no-devices">Open PC Remote on your phone to see it here.</p>
+          <ul id="devices" aria-label="Devices"></ul>
+        </section>
+        <section class="system-section" aria-labelledby="system-heading">
+          <h2 id="system-heading">PC status</h2>
+          <dl class="pc-metrics">
+            <div><dt>CPU</dt><dd id="cpu-usage">—</dd></div>
+            <div><dt>Memory</dt><dd id="memory-usage">—</dd></div>
+          </dl>
+          <p id="memory-detail"></p>
+        </section>
+      </aside>
+
+      <section id="desktop-chat" class="desktop-chat" aria-labelledby="conversation-heading">
+        <header>
+          <div class="chat-history-actions">
+            <h2 id="conversation-heading" tabindex="-1">Device chat</h2>
+            <button class="all-chats-clear danger-text" type="button" disabled>Clear all chats</button>
+          </div>
+          <p id="conversation-status">Choose a paired device to start chatting.</p>
+        </header>
+        <div id="conversation" hidden>
+          <div class="conversation-actions">
+            <details class="device-settings" id="device-settings">
+              <summary>Device settings</summary>
+              <form id="rename-device" class="inline-form">
+                <label for="device-name" class="sr-only">Device name</label>
+                <input id="device-name" class="field-input" maxlength="40" placeholder="Device name" required>
+                <button type="submit">Rename</button>
+              </form>
+              <button id="revoke-device" type="button">Remove access</button>
+              <p id="device-note" class="chat-feedback" role="status"></p>
+            </details>
+            <button class="chat-clear danger-text" type="button" disabled>Clear this chat</button>
+          </div>
+          <p class="chat-empty" hidden>No messages yet.</p>
+          <ol class="chat-log" role="log" aria-label="Messages"></ol>
+          <form class="chat-compose">
+            <label for="pc-message" class="sr-only">Message to device</label>
+            <textarea id="pc-message" rows="2" maxlength="600" placeholder="Message to device" required></textarea>
+            <button class="primary" type="submit">Send</button>
+          </form>
+          <form class="chat-photo">
+            <label for="desktop-photo">Send a photo</label>
+            <input id="desktop-photo" name="photo" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,image/avif,.heic,.heif">
+            <button type="submit">Send photo</button>
+          </form>
+        </div>
+        <p class="chat-feedback" data-chat-feedback role="status"></p>
+      </section>
+    </div>
+
+    <div class="dashboard-layout dashboard-tools">
+      <aside class="device-rail" aria-labelledby="wake-heading">
+        <h2 id="wake-heading">Wake-on-LAN</h2>
+        <p id="wake-empty">No wired home network detected.</p>
+        <div id="wake-setup" hidden>
+          <p>Use a Wake-on-LAN app on the same Wi‑Fi when the PC is asleep.</p>
+          <dl id="wake-addresses"></dl>
+          <p><a href="https://apps.apple.com/us/app/wake-me-up-wake-on-lan/id1465416032" target="_blank" rel="noopener noreferrer">Wake Me Up for iPhone</a></p>
+        </div>
+      </aside>
+
+      <section class="desktop-chat" aria-labelledby="routine-heading">
+        <header class="routine-heading"><h2 id="routine-heading">Routines</h2><button id="new-routine" type="button">New routine</button></header>
+        <p id="empty-routines">Combine commands, volume, and playback into one button.</p>
+        <ul id="dashboard-routines"></ul>
+        <form id="routine-form" hidden>
+          <label for="routine-name">Routine name</label>
+          <input id="routine-name" class="field-input" maxlength="60" required>
+          <ol id="routine-steps" aria-label="Routine steps"></ol>
+          <div class="routine-actions">
+            <button id="add-step" type="button">Add step</button>
+            <button id="cancel-routine" type="button">Cancel</button>
+            <button class="primary" type="submit">Save routine</button>
+          </div>
+        </form>
+        <p id="routine-note" class="chat-feedback" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Desktop · PC Remote</title>
+  <link rel="icon" href="/remote.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/remote.css">
+  <link rel="stylesheet" href="/extra.css">
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script src="/nav.js" defer></script>
+  <script src="/chat.js" defer></script>
+  <script src="/extra.js" defer></script>
+  <script src="/tools/tools.js" defer></script>
+</head>
+<body class="extra">
+  <main>
+    <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
+    <header class="extra-header"><h1>Desktop tools</h1><span id="extra-connection" class="connection" role="status">Connecting</span></header>
+    <p id="tools-feedback" class="inline-status" role="status" hidden></p>
+
+    <div class="extra-grid">
+      <section class="extra-card" aria-labelledby="peek-heading">
+        <div class="card-head"><h2 id="peek-heading">Screen Peek</h2></div>
+        <div class="extra-actions">
+          <label class="muted" for="display-choice">Display</label><select id="display-choice"></select>
+          <button id="take-peek" class="primary" type="button">View screen</button><button id="close-peek" type="button" hidden>Clear preview</button>
+          <button id="wake-displays" type="button" disabled>Screen on</button>
+        </div>
+        <img id="preview" class="peek" alt="Current Windows desktop snapshot" hidden>
+        <p id="peek-note" class="inline-status" role="status"></p>
+      </section>
+      <section class="extra-card" aria-labelledby="window-heading">
+        <div class="card-head"><h2 id="window-heading">Open windows</h2></div>
+        <p id="context-title" class="muted"></p>
+        <div id="context-buttons" class="extra-actions" aria-label="Controls for the active app"></div>
+        <details id="app-settings" hidden>
+          <summary>Customize app controls</summary>
+          <form id="app-controls-form" class="form-stack">
+            <label for="app-choice">Windows app</label><select id="app-choice" required></select>
+            <div id="app-commands" class="app-command-options"></div>
+            <div><button class="primary" type="submit">Save app controls</button></div>
+          </form>
+          <p id="app-controls-note" class="inline-status" role="status"></p>
+        </details>
+        <ul id="window-list" class="extra-list" aria-label="Windows"></ul>
+        <p id="window-note" class="inline-status" role="status"></p>
+      </section>
+    </div>
+
+    <div class="extra-grid">
+      <section class="extra-card" aria-labelledby="mixer-heading">
+        <div class="card-head"><h2 id="mixer-heading">Sound mixer</h2></div>
+        <label class="muted" for="output-device">PC output</label><select id="output-device"></select>
+        <p id="mixer-empty" class="muted" hidden>No app audio sessions on this output.</p>
+        <ul id="mixer-list" class="extra-list" aria-label="App audio"></ul>
+        <p id="mixer-note" class="inline-status" role="status"></p>
+      </section>
+      <section class="extra-card" aria-labelledby="timer-heading">
+        <div class="card-head"><h2 id="timer-heading">Timers</h2></div>
+        <form id="pause-timer" class="form-stack">
+          <label for="pause-minutes">Pause playback after</label>
+          <div class="extra-actions"><select id="pause-minutes"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select><button class="primary" type="submit">Start</button><button id="cancel-pause" type="button" disabled>Cancel</button></div>
+          <p id="pause-readout" class="muted"></p>
+        </form>
+        <form id="awake-timer" class="form-stack extra-sub">
+          <label for="awake-minutes">Keep PC awake for</label>
+          <div class="extra-actions"><select id="awake-minutes"><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option><option value="480">8 hours</option></select><button class="primary" type="submit">Start</button><button id="cancel-awake" type="button" disabled>Cancel</button></div>
+          <p id="awake-readout" class="muted"></p>
+        </form>
+        <p id="timer-note" class="inline-status" role="status"></p>
+      </section>
+    </div>
+
+    <section class="extra-card" aria-labelledby="layout-heading">
+      <div class="card-head"><h2 id="layout-heading">Desktop layouts</h2></div>
+      <p id="layout-empty" class="muted" hidden>Save a desktop layout from the PC to restore it here.</p>
+      <ul id="layout-list" class="extra-list" aria-label="Saved layouts"></ul>
+      <form id="layout-form" class="form-stack" hidden>
+        <label for="layout-name">Layout name</label><input id="layout-name" class="field-input" maxlength="65" required>
+        <button id="choose-windows" type="button">Choose open windows</button>
+        <div id="layout-picker" hidden>
+          <p class="muted">Choose the windows to remember. You can assign a command to launch a missing app.</p>
+          <ul id="window-choices" class="extra-list windows-choices" aria-label="Windows for this layout"></ul>
+        </div>
+        <div><button class="primary" type="submit">Save layout</button></div>
+      </form>
+      <p id="layout-note" class="inline-status" role="status"></p>
+    </section>
+
+    <div id="owner-tools" class="extra-grid" hidden>
+      <section class="extra-card" aria-labelledby="guest-heading">
+        <div class="card-head"><h2 id="guest-heading">Guest remote</h2><span id="guest-count" class="muted"></span></div>
+        <p class="muted">Guests can play, pause, and change PC volume.</p>
+        <form id="guest-form" class="extra-actions"><label for="guest-minutes">Guest access</label><select id="guest-minutes"><option value="30">30 minutes</option><option value="120" selected>2 hours</option><option value="480">8 hours</option></select><button class="primary" type="submit">Create guest code</button></form>
+        <p id="guest-invite" class="inline-status" hidden></p>
+        <p id="guest-code" class="guest-code" hidden></p>
+        <button id="end-guests" type="button" disabled>End all guest access</button>
+        <p id="guest-note" class="inline-status" role="status"></p>
+      </section>
+      <section class="extra-card" aria-labelledby="shortcut-heading">
+        <div class="card-head"><h2 id="shortcut-heading">iPhone Action Button</h2></div>
+        <p class="muted">In Shortcuts on your iPhone, add the Open URLs action with this address. Then go to Settings → Action Button → Shortcut and choose it.</p>
+        <div class="extra-actions"><span id="shortcut-url" class="muted"></span><button id="copy-shortcut" type="button" disabled>Copy address</button></div>
+        <p id="shortcut-note" class="inline-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

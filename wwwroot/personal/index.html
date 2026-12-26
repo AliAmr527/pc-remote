@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Personal · PC Remote</title>
+  <link rel="icon" href="/remote.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/remote.css">
+  <link rel="stylesheet" href="/extra.css">
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script src="/nav.js" defer></script>
+  <script src="/chat.js" defer></script>
+  <script src="/extra.js" defer></script>
+  <script src="/personal/personal.js" defer></script>
+</head>
+<body class="extra">
+  <main>
+    <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
+    <header class="extra-header"><h1>Personal</h1><span id="extra-connection" class="connection" role="status">Connecting</span></header>
+    <p id="personal-access" class="inline-status" role="status" hidden></p>
+
+    <nav class="extra-actions tab-line" aria-label="Personal sections">
+      <button type="button" data-view="notes" aria-pressed="true">Notes</button>
+      <button type="button" data-view="files" aria-pressed="false">Files</button>
+      <button type="button" data-view="shelf" aria-pressed="false">PC file shelf</button>
+    </nav>
+
+    <div id="notes" class="extra-grid">
+      <section class="extra-card">
+        <div class="card-head"><h2>Notes</h2><button id="new-note" type="button">New note</button></div>
+        <label for="note-search" class="muted">Search notes</label>
+        <input id="note-search" class="field-input" type="search" maxlength="120">
+        <p id="notes-empty" class="inline-status" hidden>No notes found.</p>
+        <ul id="note-list" class="extra-list" aria-label="Notes"></ul>
+        <div class="extra-actions" id="note-pages" hidden><button type="button" data-note-page="-1">Previous</button><button type="button" data-note-page="1">Next</button></div>
+      </section>
+      <section class="extra-card">
+        <div class="card-head"><h2 id="note-editor-heading">Note</h2><span id="note-sync" class="muted" role="status"></span></div>
+        <form id="note-form" class="form-stack">
+          <label for="note-title">Title</label><input id="note-title" class="field-input" maxlength="120">
+          <label for="note-body">Note</label><textarea id="note-body" maxlength="20000" placeholder="Write a note" rows="8"></textarea>
+          <div class="extra-actions"><button class="primary" type="submit" disabled>Save note</button><button id="reload-note" type="button" hidden>Reload saved</button><button id="duplicate-note" type="button" hidden>Save as new</button><button id="remove-note" type="button" hidden>Delete note</button></div>
+        </form>
+        <p id="note-feedback" class="inline-status" role="status"></p>
+      </section>
+    </div>
+
+    <section id="files" class="extra-card" hidden>
+      <div class="card-head"><h2>Files</h2><span id="file-location" class="muted" hidden></span></div>
+      <form id="file-upload" class="extra-actions"><label for="upload-file">Add a file</label><input id="upload-file" type="file" aria-describedby="upload-limit" required><button class="primary" type="submit">Upload</button></form>
+      <p id="upload-limit" class="muted">Up to 10 GB per file.</p>
+      <progress id="file-upload-progress" max="1" value="0" aria-label="File upload progress" hidden></progress>
+      <p id="file-feedback" class="inline-status" role="status"></p>
+      <label for="file-search" class="muted">Search files</label><input id="file-search" class="field-input" type="search" maxlength="120">
+      <p id="files-empty" class="inline-status" hidden>No files found.</p>
+      <ul id="file-list" class="extra-list" aria-label="Stored files"></ul>
+      <div class="extra-actions" id="file-pages" hidden><button type="button" data-file-page="-1">Previous</button><button type="button" data-file-page="1">Next</button></div>
+    </section>
+
+    <section id="shelf" class="extra-card" hidden>
+      <div class="card-head"><h2>PC file shelf</h2></div>
+      <form id="approve-shelf" class="form-stack" hidden>
+        <label for="folder-label">Folder name</label><input id="folder-label" class="field-input" maxlength="60" required>
+        <label for="folder-path">Local folder path</label><input id="folder-path" class="field-input" maxlength="500" placeholder="C:\My folder" required>
+        <div><button class="primary" type="submit">Add folder to shelf</button></div>
+      </form>
+      <p id="shelf-feedback" class="inline-status" role="status"></p>
+      <p id="shelf-empty" class="inline-status" hidden>Add folders to the shelf from the PC dashboard.</p>
+      <ul id="folder-list" class="extra-list" aria-label="Approved folders"></ul>
+      <div id="folder-browse" hidden>
+        <div class="card-head"><h3 id="folder-current"></h3><button id="folder-up" type="button">Up</button></div>
+        <ul id="shelf-list" class="extra-list" aria-label="Folder contents"></ul>
+        <div class="extra-actions" id="shelf-pages" hidden><button type="button" data-shelf-page="-1">Previous</button><button type="button" data-shelf-page="1">Next</button></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

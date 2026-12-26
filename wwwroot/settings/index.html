@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161722">
+  <title>Settings · PC Remote</title>
+  <link rel="icon" href="/remote.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/remote.css">
+  <link rel="stylesheet" href="/extra.css">
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/settings/settings.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script src="/nav.js" defer></script>
+  <script src="/chat.js" defer></script>
+  <script src="/extra.js" defer></script>
+  <script src="/settings/settings.js" defer></script>
+</head>
+<body class="extra settings-page">
+  <main>
+    <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
+    <header class="extra-header">
+      <div><h1>Settings</h1><p class="muted">Shared across your PC and paired devices.</p></div>
+      <span id="extra-connection" class="connection" role="status">Connecting</span>
+    </header>
+    <p id="settings-access" class="inline-status" role="status" hidden></p>
+    <form id="settings-form" hidden>
+      <fieldset class="extra-card settings-appearance">
+        <legend>Appearance</legend>
+        <div class="theme-options">
+          <label class="theme-option undercity-option">
+            <input name="theme" type="radio" value="undercity">
+            <span class="theme-sample" aria-hidden="true"><span class="sample-screen"><i></i><i></i><i></i></span><span class="sample-keys"><i></i><i></i><i></i></span></span>
+            <span class="theme-name">Undercity</span><span class="theme-detail">Arcane · Piltover &amp; Zaun</span>
+          </label>
+          <label class="theme-option candy-option">
+            <input name="theme" type="radio" value="candy-skies">
+            <span class="theme-sample" aria-hidden="true"><span class="sample-screen"><i></i><i></i><i></i></span><span class="sample-keys"><i></i><i></i><i></i></span></span>
+            <span class="theme-name">Candy Skies</span><span class="theme-detail">Adventure Time · Land of Ooo</span>
+          </label>
+        </div>
+        <div class="setting-lines">
+          <label class="setting-row"><span>Motion</span><select name="motion"><option value="system">Follow device</option><option value="reduced">Reduce motion</option></select></label>
+          <label class="setting-row"><span>Layout spacing</span><select name="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label class="setting-row"><span>Text size</span><select name="textSize"><option value="standard">Standard</option><option value="large">Large</option></select></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="extra-card">
+        <legend>Controls</legend>
+        <div class="setting-lines">
+          <label class="setting-row"><span>Phone start tab</span><select name="startView"><option value="controls">Remote</option><option value="keyboard">Keys</option><option value="chat">Chat</option></select></label>
+          <label class="setting-row slider-setting"><span>Volume step</span><input name="volumeStep" type="range" min="1" max="20" step="1"><output id="volume-step"></output></label>
+          <label class="setting-row slider-setting"><span>Skip time</span><input name="seekSeconds" type="range" min="5" max="120" step="1"><output id="seek-seconds"></output></label>
+          <label class="setting-row slider-setting"><span>Pointer speed</span><input name="pointerSpeed" type="range" min="50" max="230" step="5"><output id="pointer-speed"></output></label>
+          <label class="setting-row"><span>Show playback timeline</span><input name="showTimeline" type="checkbox"></label>
+          <label class="setting-row"><span>Show routines on phone</span><input name="showRoutines" type="checkbox"></label>
+          <label class="setting-row"><span>Confirm Screen off</span><input name="confirmDisplayOff" type="checkbox"></label>
+        </div>
+      </fieldset>
+
+      <div class="settings-footer">
+        <div class="extra-actions">
+          <button type="button" id="settings-defaults">Reset to defaults</button>
+          <button type="button" id="reload-settings" hidden>Reload saved</button>
+          <button type="submit" class="primary" id="save-settings" disabled>Save settings</button>
+        </div>
+        <p id="settings-note" class="inline-status" role="status"></p>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

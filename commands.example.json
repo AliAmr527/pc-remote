@@ -1,0 +1,8 @@
+[
+  {
+    "id": "calculator",
+    "label": "Open Calculator",
+    "executable": "%SystemRoot%\\System32\\calc.exe",
+    "arguments": []
+  }
+]

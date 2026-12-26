@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9e6f3">
+  <meta name="apple-mobile-web-app-title" content="PC Remote">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="/remote.png">
+  <link rel="icon" href="/remote.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/remote.css">
+  <link rel="stylesheet" href="/chat.css">
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script src="/nav.js" defer></script>
+  <script src="/chat.js" defer></script>
+  <script src="/keyboard.js" defer></script>
+  <script src="/remote.js" defer></script>
+  <title>PC Remote</title>
+</head>
+<body class="remote-home">
+  <main>
+    <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
+    <header class="top">
+      <h1 class="app-title"><span class="app-mark" aria-hidden="true"><i></i><i></i><i></i></span>PC Remote</h1>
+      <div class="top-actions">
+        <span id="connection" class="connection" role="status">Connecting</span>
+      </div>
+    </header>
+
+    <section id="pairing" class="pairing" hidden>
+      <h2>Pair this device</h2>
+      <p>Enter the eight-digit code shown in the PC Remote Dashboard on your Windows PC.</p>
+      <form id="pair-form">
+        <label for="code">Pairing code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required>
+        <label class="remember"><input id="remember" name="remember" type="checkbox" checked> Remember this device</label>
+        <button class="primary" type="submit">Connect</button>
+      </form>
+    </section>
+
+    <div id="remote" hidden>
+      <div id="controls-panel">
+      <section class="deck" aria-label="Playback controls">
+        <label class="player-choice" for="player">Media player<select id="player"><option value="">Automatic</option></select></label>
+        <div class="screen">
+          <div class="screen-head">
+            <span>Now playing</span>
+            <span class="playback-state"><span class="playback-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="playback-status">Idle</span></span>
+          </div>
+          <div class="now-playing">
+            <div class="record-art" aria-hidden="true"></div>
+            <div class="track-info">
+              <h2 id="track">Nothing playing</h2>
+              <p id="artist">Start playback on your PC.</p>
+            </div>
+          </div>
+          <div id="playback-timeline" hidden>
+            <label class="sr-only" for="seek">Playback position</label>
+            <input id="seek" type="range" step="any">
+            <div class="seek-times"><span id="elapsed-time"></span><span id="remaining-time"></span></div>
+          </div>
+        </div>
+        <div class="transport">
+          <button data-action="previous" disabled><span class="app-icon" aria-hidden="true"></span>Previous</button>
+          <button id="play-toggle" class="primary" data-action="play" disabled><span class="app-icon" aria-hidden="true"></span>Play</button>
+          <button data-action="next" disabled><span class="app-icon" aria-hidden="true"></span>Next</button>
+        </div>
+        <div class="transport secondary">
+          <button data-action="rewind" aria-label="Skip back 10 seconds" disabled>−10s</button>
+          <button data-action="stop" disabled><span class="app-icon" aria-hidden="true"></span>Stop</button>
+          <button data-action="forward" aria-label="Skip forward 10 seconds" disabled>+10s</button>
+        </div>
+        <p id="media-note" class="media-note" hidden>Dimmed controls are unavailable in this player.</p>
+        <div class="volume" role="group" aria-labelledby="volume-heading">
+          <div class="volume-heading"><h3 id="volume-heading">PC volume</h3><span id="volume-status" role="status">Unavailable</span></div>
+          <meter id="volume-meter" min="0" max="100" value="0" aria-label="PC volume level" hidden></meter>
+          <div class="transport secondary">
+            <button type="button" data-volume="down" aria-label="Volume down" disabled>−</button>
+            <button type="button" data-volume="mute" disabled>Mute</button>
+            <button type="button" data-volume="up" aria-label="Volume up" disabled>+</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="control-sidebar">
+      <section class="commands" aria-labelledby="commands-heading">
+        <h2 id="commands-heading">Commands</h2>
+        <div class="quick-commands">
+          <button id="screen-off" type="button" title="Turn off the displays while Windows stays running" disabled><span class="app-icon" aria-hidden="true"></span>Screen off</button>
+          <button id="screen-on" type="button" title="Wake the displays while Windows is running" disabled><span class="app-icon" aria-hidden="true"></span>Screen on</button>
+          <button id="mute-microphone" type="button" disabled><span class="app-icon" aria-hidden="true"></span>Mute microphone</button>
+          <button id="save-phone-screenshot" type="button" disabled><span class="app-icon" aria-hidden="true"></span>Save phone screenshot</button>
+          <input id="phone-screenshot" type="file" accept="image/*,.heic,.heif" hidden>
+        </div>
+        <p id="quick-command-note" class="inline-feedback" role="status"></p>
+        <div id="command-list"></div>
+        <p id="command-note">On your PC, open <strong>Edit Commands</strong> to add a button.</p>
+      </section>
+
+      <section class="commands" id="routines-panel" aria-labelledby="routines-heading">
+        <h2 id="routines-heading">Routines</h2>
+        <div id="routine-list"></div>
+        <p id="no-routines">Create one-tap routines in the PC dashboard.</p>
+      </section>
+
+      <section class="power-section" aria-labelledby="power-section-heading">
+        <h2 id="power-section-heading">Power</h2>
+        <div class="power">
+          <button data-power="lock" type="button">Lock PC</button>
+          <button data-power="sleep" type="button">Sleep PC</button>
+          <button id="restart" type="button"><span aria-hidden="true">↻</span> Restart PC</button>
+        </div>
+      </section>
+      </div>
+      </div>
+      <section id="keyboard-panel" class="phone-chat" aria-labelledby="keyboard-heading" hidden>
+        <h2 id="keyboard-heading">Keyboard &amp; Trackpad</h2>
+        <div class="trackpad" id="trackpad" aria-label="Trackpad">
+          <p>Drag to move · Tap to click</p>
+          <p>Scroll with two fingers</p>
+        </div>
+        <div class="key-grid" id="pointer-buttons">
+          <button type="button" data-pointer="click">Left click</button>
+          <button type="button" data-pointer="right-click">Right click</button>
+          <button type="button" data-pointer="double">Double click</button>
+        </div>
+        <form id="keyboard-form" class="chat-compose">
+          <label for="remote-keys-text" class="sr-only">Text for the active PC window</label>
+          <textarea id="remote-keys-text" rows="2" maxlength="600" placeholder="Type into the active PC window" required></textarea>
+          <button class="primary" type="submit">Type on PC</button>
+        </form>
+        <div class="key-grid" id="special-keys">
+          <button type="button" data-key="tab">Tab</button><button type="button" data-key="escape">Esc</button>
+          <button type="button" data-key="backspace">Backspace</button><button type="button" data-key="enter">Enter</button>
+          <button type="button" data-key="left" aria-label="Left arrow">←</button><button type="button" data-key="up" aria-label="Up arrow">↑</button>
+          <button type="button" data-key="down" aria-label="Down arrow">↓</button><button type="button" data-key="right" aria-label="Right arrow">→</button>
+        </div>
+        <p id="keyboard-note" class="chat-feedback" role="status"></p>
+      </section>
+      <section id="chat-panel" class="phone-chat" aria-labelledby="chat-heading" hidden>
+        <div class="chat-history-actions">
+          <h2 id="chat-heading" tabindex="-1">Chat with PC</h2>
+          <button class="chat-clear danger-text" type="button" disabled>Clear chat</button>
+        </div>
+        <p class="chat-empty" hidden>No messages yet.</p>
+        <ol class="chat-log" role="log" aria-label="Messages"></ol>
+        <form class="chat-compose">
+          <label for="phone-message" class="sr-only">Message to PC</label>
+          <textarea id="phone-message" rows="2" maxlength="600" placeholder="Message to PC" required></textarea>
+          <button class="primary" type="submit">Send</button>
+        </form>
+        <form class="chat-photo">
+          <label for="phone-photo">Send a photo</label>
+          <input id="phone-photo" name="photo" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,image/avif,.heic,.heif">
+          <button type="submit">Send photo</button>
+        </form>
+        <p class="chat-feedback" data-chat-feedback role="status"></p>
+      </section>
+    </div>
+
+    <p id="notice" role="status" aria-live="polite"></p>
+    <dialog id="notepad-keyboard" aria-labelledby="notepad-heading">
+      <h2 id="notepad-heading">Type in Notepad</h2>
+      <form id="notepad-form">
+        <label for="notepad-text" class="sr-only">Text to type in Notepad</label>
+        <textarea id="notepad-text" rows="4" maxlength="600" placeholder="Type here" autofocus required></textarea>
+        <p id="notepad-notice" role="status"></p>
+        <div class="notepad-actions">
+          <button id="close-notepad-keyboard" type="button">Done</button>
+          <button id="send-notepad-text" class="primary" type="submit" disabled>Type on PC</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirm-power" aria-labelledby="power-heading">
+      <h2 id="power-heading"></h2>
+      <p id="power-message"></p>
+      <form method="dialog">
+        <button value="cancel" autofocus>Cancel</button>
+        <button class="danger" value="confirm" id="approve-power">Confirm</button>
+      </form>
+    </dialog>
+    <dialog id="confirm-restart" aria-labelledby="restart-heading">
+      <h2 id="restart-heading">Restart this PC?</h2>
+      <p>Save any work on the PC first. The remote will disconnect during the restart.</p>
+      <form method="dialog">
+        <button value="cancel" autofocus>Cancel</button>
+        <button class="danger" value="restart">Restart PC</button>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>
