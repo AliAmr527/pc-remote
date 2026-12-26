@@ -11,7 +11,7 @@ Control your Windows PC from your phone over your home Wi-Fi. PC Remote runs in 
 
 Extract the ZIP and double-click **Install PC Remote.cmd**. Both installers bundle .NET and include a setup guide. After setup, open **PC Remote Dashboard** from the Start menu to get your Wi-Fi link and pairing code.
 
-[Release notes and checksums](https://github.com/AliAmr527/pc-remote/releases/latest)
+[Release notes and checksums](https://github.com/AliAmr527/pc-remote/releases/latest) · [Installation and security](#installation-and-security)
 
 ## Screenshots
 
@@ -85,9 +85,18 @@ dotnet publish -c Release -r win-x64 --self-contained true -o ../pc-remote-win-x
 - `MediaControl.cs`, `AudioMixer.cs`, `DesktopInput.cs`, and `PowerControl.cs` integrate with Windows.
 - `PersonalIndex.cs` and `LocalSqlite.cs` manage the local SQLite index using Windows’ SQLite library.
 
-## Security and contributions
+## Installation and security
 
-PC Remote is for **trusted local networks**. It uses local HTTP, so the connection is unencrypted. Keep router port forwarding off and pair only devices you trust. The administrative dashboard and pairing code are available on the host PC. See [SECURITY.md](SECURITY.md) for the threat model and private reporting.
+PC Remote is built for direct access over your home network. The published app contains no intentional backdoor or cloud relay. The source is public, and the installer ZIP includes the PowerShell setup scripts for inspection.
+
+- **Installation is per user.** Setup asks before enabling automatic startup. The optional firewall step requires administrator approval and allows PC Remote only on private networks from the local subnet.
+- **Remote control requires pairing.** The dashboard and pairing code are available only on the host PC. Codes expire after ten minutes, attempts are rate-limited, and you can revoke a paired device from the dashboard.
+- **Your files stay on the host.** PC Remote stores chat, notes, and uploaded files locally. Windows DPAPI protects the keys used for remembered pairing.
+- **Official downloads are verifiable.** Each GitHub release lists SHA-256 checksums. Run `Get-FileHash .\PC-Remote-Windows-x64.zip` in PowerShell and compare the result with the published checksum for your download.
+
+The initial public release passed a source secret scan, a dependency advisory check, and tests for pairing, revocation, and dashboard permissions. These checks reduce risk. Phone traffic still uses unencrypted HTTP, so use PC Remote on **trusted local networks**, keep port forwarding off, and pair only devices you trust. [Security policy and private reporting](SECURITY.md)
+
+## Contributing
 
 Fork the project, open a branch, and send a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test a change.
 
