@@ -2,6 +2,21 @@
 
 Control your Windows PC from your phone over your home Wi-Fi. PC Remote runs in the background on Windows and serves a browser remote you can open in Safari or save to your iPhone’s Home Screen.
 
+## Screenshots
+
+**Phone remote in Undercity and Candy Skies**
+
+<p>
+  <img src="docs/screenshots/remote-undercity.png" width="280" alt="Undercity phone remote showing playback, volume, and PC commands">
+  <img src="docs/screenshots/remote-candy-skies.png" width="280" alt="Candy Skies phone remote showing the same controls in its brighter theme">
+</p>
+
+**Windows dashboard**
+
+![Windows dashboard showing the iPhone pairing card, paired devices, and chat](docs/screenshots/dashboard.png)
+
+The screenshots use demo devices, addresses, and messages.
+
 ## What you can do
 
 | Screen | Features |
