@@ -3,6 +3,10 @@ name: Publish Windows installers
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-release.yml'
+      - 'scripts/**'
   workflow_dispatch:
 
 permissions:
@@ -27,7 +31,7 @@ jobs:
         id: build
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
           ./scripts/Build-Installers.ps1 -Version $version
           "version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
@@ -37,7 +41,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 10
