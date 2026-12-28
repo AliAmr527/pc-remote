@@ -1,7 +1,8 @@
 #Requires -Version 7.4
+param([string]$ProgramPath)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$program = Join-Path $root 'bin/Release/net10.0-windows10.0.22000.0/PCRemote.exe'
+$program = if ($ProgramPath) { $ProgramPath } else { Join-Path $root 'bin/Release/net10.0-windows10.0.22000.0/PCRemote.exe' }
 if (!(Test-Path -LiteralPath $program -PathType Leaf)) { throw 'Build PC Remote in Release mode before running this test.' }
 
 function Assert-Status($response, [int]$expected) {

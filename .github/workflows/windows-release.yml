@@ -1,0 +1,95 @@
+name: Publish Windows installers
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-remote-windows-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and check both Windows installers
+        id: build
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          ./scripts/Build-Installers.ps1 -Version $version
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: artifacts/v${{ steps.build.outputs.version }}
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installers
+          path: installers
+      - name: Verify assets and publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          $root = Join-Path (Get-Location) "installers"
+          $checksums = Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS.txt') -Raw
+          $files = @('PC-Remote-Windows-x64.zip', 'PC-Remote-Windows-ARM64.zip') | ForEach-Object { Join-Path $root $_ }
+          $hashes = @{}
+          foreach ($file in $files) {
+            $name = Split-Path $file -Leaf
+            $hash = (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant()
+            if ("$hash  $name" -notin ($checksums -split '\r?\n')) { throw "Checksum mismatch for $name." }
+            $hashes[$name] = "sha256:$hash"
+          }
+
+          $existing = gh api --paginate "repos/$env:GH_REPO/releases" --jq ".[] | select(.tag_name == `"$tag`")" | ConvertFrom-Json
+          if ($existing -and !$existing.draft) {
+            if (@($existing.assets | Where-Object { $hashes[$_.name] -eq $_.digest -and $_.digest }).Count -eq $files.Count) {
+              Write-Host "Release $tag is already published with both verified assets."
+              return
+            }
+            throw "Release $tag is already published. Use a new version."
+          }
+          $notes = New-TemporaryFile
+          $summary = if ($existing.body) { ($existing.body -split '(?m)^## Installer checksums\r?$', 2)[0].TrimEnd() }
+          @($summary, "## Installer checksums", "", '~~~text', $checksums.TrimEnd(), '~~~') |
+            Set-Content -LiteralPath $notes
+          if (!$existing) {
+            gh release create $tag --verify-tag --draft --title "PC Remote $tag" --generate-notes
+            $draftBody = gh release view $tag --json body --jq '.body'
+            @($draftBody, "", (Get-Content -LiteralPath $notes -Raw)) | Set-Content -LiteralPath $notes
+          }
+          gh release edit $tag --notes-file $notes.FullName
+          gh release upload $tag @files --clobber
+          $assets = gh api "repos/$env:GH_REPO/releases" --paginate --jq ".[] | select(.tag_name == `"$tag`") | .assets[]" | ConvertFrom-Json
+          foreach ($name in $hashes.Keys) {
+            $asset = $assets | Where-Object name -EQ $name
+            if (!$asset -or $asset.digest -ne $hashes[$name] -or $asset.state -ne 'uploaded') { throw "GitHub did not verify $name." }
+          }
+          gh release edit $tag --verify-tag --draft=false --latest
