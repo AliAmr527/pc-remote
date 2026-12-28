@@ -5,9 +5,12 @@ const noteForm = el('note-form');
 const title = el('note-title');
 const body = el('note-body');
 const upload = el('file-upload');
-const filePicker = el('upload-file');
 const uploadProgress = el('file-upload-progress');
+const uploadSelected = el('upload-selected');
+const pickers = [...upload.querySelectorAll('[data-file-picker]')];
+let stagedUploads = [];
 let uploadingFile = false;
+let storageAvailable = false;
 let view = 'notes';
 let current = null;
 let dirty = false;
@@ -178,7 +181,8 @@ async function loadFiles() {
   try {
     const data = await extraApi(`personal/files?q=${encodeURIComponent(el('file-search').value)}&page=${filesPage}`);
     ok();
-    for (const field of upload.querySelectorAll('button, input')) field.disabled = uploadingFile || !data.available;
+    storageAvailable = data.available;
+    updateUploadControls();
     el('files-empty').hidden = data.files.items.length > 0;
     el('file-location').hidden = !data.location;
     el('file-location').textContent = data.location || '';
@@ -205,31 +209,113 @@ async function loadFiles() {
       }));
     }
     pages('file-pages', filesPage, data.files.more);
-  } catch (error) { offline(error); }
+  } catch (error) {
+    storageAvailable = false;
+    updateUploadControls();
+    offline(error);
+  }
+}
+
+function updateUploadControls() {
+  const blocked = uploadingFile || !storageAvailable;
+  for (const button of pickers) button.disabled = blocked;
+  uploadSelected.disabled = blocked || !stagedUploads.length;
+  const count = stagedUploads.length;
+  uploadSelected.textContent = count ? `Upload ${count} ${count === 1 ? 'file' : 'files'}` : 'Upload';
+  for (const row of stagedUploads) row.remove.disabled = uploadingFile;
+}
+
+function uploadRow(file) {
+  const item = document.createElement('li');
+  const label = document.createElement('strong');
+  label.textContent = file.name;
+  const detail = document.createElement('span');
+  detail.className = 'muted';
+  detail.textContent = formatSize(file.size);
+  const meter = document.createElement('progress');
+  meter.max = 1;
+  meter.value = 0;
+  meter.hidden = true;
+  meter.setAttribute('aria-label', `Upload progress for ${file.name}`);
+  const remove = action('Remove', () => {
+    if (uploadingFile) return;
+    stagedUploads = stagedUploads.filter(entry => entry !== row);
+    item.remove();
+    uploadProgress.hidden = !uploadProgress.childElementCount;
+    updateUploadControls();
+  });
+  remove.className = 'remove-upload';
+  remove.setAttribute('aria-label', `Remove ${file.name} from the upload queue`);
+  item.append(label, remove, detail, meter);
+  const row = { file, item, detail, meter, remove };
+  return row;
+}
+
+for (const button of pickers) {
+  const picker = el(button.dataset.filePicker);
+  button.addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => {
+    const chosen = Array.from(picker.files);
+    picker.value = '';
+    if (!chosen.length || uploadingFile) return;
+    stagedUploads.push(...chosen.map(uploadRow));
+    uploadProgress.replaceChildren(...stagedUploads.map(row => row.item));
+    uploadProgress.hidden = false;
+    status(el('file-feedback'));
+    updateUploadControls();
+  });
+}
+
+async function transferFile({ file, item, detail, meter }) {
+  item.dataset.state = 'uploading';
+  detail.textContent = 'Uploading…';
+  meter.value = 0;
+  meter.hidden = false;
+  try {
+    await uploadPersonalFile(file, extraPrefix, fraction => {
+      meter.value = fraction;
+      if (fraction === 1) detail.textContent = 'Saving on the PC…';
+    });
+    detail.textContent = 'Saved on the PC';
+    item.dataset.state = 'saved';
+    return true;
+  } catch (error) {
+    detail.textContent = error.message || 'Upload failed.';
+    item.dataset.state = 'failed';
+    return false;
+  } finally { meter.hidden = true; }
 }
 
 upload.addEventListener('submit', async event => {
   event.preventDefault();
-  const file = filePicker.files[0];
-  if (!file || uploadingFile) return;
+  if (uploadSelected.disabled) return;
+  const rows = [...stagedUploads];
   uploadingFile = true;
-  uploadProgress.value = 0;
-  uploadProgress.hidden = false;
-  for (const field of upload.querySelectorAll('button, input')) field.disabled = true;
-  status(el('file-feedback'), 'Uploading…');
+  const pending = rows.values();
+  updateUploadControls();
+  const feedback = el('file-feedback');
+  const count = rows.length;
+  const unit = count === 1 ? 'file' : 'files';
+  status(feedback, `Uploading ${count} ${unit}…`);
+  let saved = 0;
+  async function uploadQueuedFiles() {
+    for (const row of pending) {
+      if (await transferFile(row)) {
+        row.remove.hidden = true;
+        saved++;
+      }
+    }
+  }
   try {
-    await uploadPersonalFile(file, extraPrefix, fraction => {
-      uploadProgress.value = fraction;
-      if (fraction === 1 && el('file-feedback').textContent !== 'Saving on the PC…') status(el('file-feedback'), 'Saving on the PC…');
-    });
-    upload.reset();
-    filesPage = 0;
-    status(el('file-feedback'), 'File saved on the PC.');
-  } catch (error) { status(el('file-feedback'), error.message || 'Upload failed.', true); }
+    await Promise.all([uploadQueuedFiles(), uploadQueuedFiles()]);
+    stagedUploads = rows.filter(row => row.item.dataset.state !== 'saved');
+    const result = `${saved} of ${count} ${unit} saved.`;
+    status(feedback, stagedUploads.length ? `${result} Retry or remove the remaining files.` : result, stagedUploads.length > 0);
+    if (saved) filesPage = 0;
+  }
   finally {
     uploadingFile = false;
-    uploadProgress.hidden = true;
-    for (const field of upload.querySelectorAll('button, input')) field.disabled = false;
+    updateUploadControls();
     await loadFiles();
   }
 });

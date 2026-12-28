@@ -66,7 +66,7 @@ If the phone cannot connect, check the PC’s network profile and the iPhone’s
 
 - **Background operation.** Closing the dashboard leaves the server running. To start PC Remote at Windows sign-in, add a shortcut to the built executable in the current user’s Startup folder and set its **Start in** folder to the repository root. Add `--open-dashboard` to a manual shortcut if you want it to open the dashboard after launch.
 - **Custom commands.** Copy `commands.example.json` to `commands.json` and edit it on the PC. Use a unique ID, a label, an executable path, and an array of arguments. Commands run as the Windows user who runs PC Remote. Remember that full-access paired devices can use them.
-- **Local storage.** Settings, notes, pairing keys, chat, and photos are stored under `%LOCALAPPDATA%\PC Remote`. Uploads default to its `Files` folder. Keep Safari open until a large transfer is saved.
+- **Local storage.** Settings, notes, pairing keys, chat, and photos are stored under `%LOCALAPPDATA%\PC Remote`. Uploads default to its `Files` folder. In **Personal → Files**, use **Add files** and **Add photos & videos** to build a single upload queue across picker visits. The app uploads two files at a time, with a 10 GB limit per file. Keep Safari open until the queue finishes.
 - **Local configuration.** An untracked `appsettings.json` can contain a `PcRemote` section with `Port`, `LoopbackOnly`, `DataDirectory`, and `FilesDirectory`. Keep storage outside `wwwroot`. Use `LoopbackOnly` when developing without a phone.
 
 ## Build a distributable app

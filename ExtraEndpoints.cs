@@ -33,7 +33,8 @@ static class ExtraEndpoints
         personal.MapGet("/files", (string? q, int? page, PersonalIndex index, PersonalFiles files) => Results.Ok(new
         { available = files.Available, location = pcOnly ? files.StoragePath : null, files = Page(index.Files(Limit(q), PageNumber(page))) }));
         personal.MapPost("/files", (HttpContext context, string? name, PersonalFiles files) => files.Upload(context, name))
-            .WithMetadata(new RequestSizeLimitAttribute(PersonalFiles.MaxFile));
+            .WithMetadata(new RequestSizeLimitAttribute(PersonalFiles.MaxFile))
+            .RequireRateLimiting("file-uploads");
         personal.MapGet("/files/{id:guid}", (Guid id, bool? preview, PersonalFiles files) => files.Read(id, preview == true));
         personal.MapPost("/files/{id:guid}/open", (Guid id, PersonalFiles files) => files.Open(id));
         personal.MapPost("/files/{id:guid}/remove", (Guid id, PersonalFiles files) => files.Remove(id));

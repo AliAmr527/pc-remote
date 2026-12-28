@@ -141,6 +141,7 @@ dialog button { padding-inline: 1rem; }
 .trackpad:active { border-color: #bd9ee9; box-shadow: inset 0 0 0 1px #a382d88f; }
 .trackpad p { font-size: .82rem; }
 .trackpad p + p { color: #c9b9e4; margin-top: .3rem; }
+.key-grid.trackpad-scroll { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .key-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.4rem), 1fr)); gap: .4rem; margin-bottom: .7rem; }
 .key-grid button { min-width: 0; font-size: .8rem; }
 #special-keys { margin-top: .55rem; margin-bottom: 0; }

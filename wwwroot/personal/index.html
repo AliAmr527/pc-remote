@@ -49,9 +49,15 @@
 
     <section id="files" class="extra-card" hidden>
       <div class="card-head"><h2>Files</h2><span id="file-location" class="muted" hidden></span></div>
-      <form id="file-upload" class="extra-actions"><label for="upload-file">Add a file</label><input id="upload-file" type="file" aria-describedby="upload-limit" required><button class="primary" type="submit">Upload</button></form>
-      <p id="upload-limit" class="muted">Up to 10 GB per file.</p>
-      <progress id="file-upload-progress" max="1" value="0" aria-label="File upload progress" hidden></progress>
+      <form id="file-upload" class="extra-actions" aria-describedby="upload-limit">
+        <button type="button" data-file-picker="upload-file" disabled>Add files</button>
+        <button type="button" data-file-picker="upload-media" disabled>Add photos &amp; videos</button>
+        <input id="upload-file" type="file" multiple hidden>
+        <input id="upload-media" type="file" accept="image/*,video/*" multiple hidden>
+        <button id="upload-selected" class="primary" type="submit" disabled>Upload</button>
+      </form>
+      <p id="upload-limit" class="muted">Add files from several locations before uploading. Up to 10 GB per file.</p>
+      <ul id="file-upload-progress" class="upload-progress" aria-label="Upload queue" hidden></ul>
       <p id="file-feedback" class="inline-status" role="status"></p>
       <label for="file-search" class="muted">Search files</label><input id="file-search" class="field-input" type="search" maxlength="120">
       <p id="files-empty" class="inline-status" hidden>No files found.</p>

@@ -111,6 +111,7 @@ builder.Services.AddRateLimiter(options =>
         limit.QueueLimit = 0;
     });
     options.AddConcurrencyLimiter("peek", limit => { limit.PermitLimit = 1; limit.QueueLimit = 0; });
+    options.AddConcurrencyLimiter("file-uploads", limit => { limit.PermitLimit = 4; limit.QueueLimit = 0; });
 });
 
 var app = builder.Build();

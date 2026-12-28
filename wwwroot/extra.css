@@ -9,7 +9,12 @@
 .card-head, .extra-actions, .list-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem .65rem; }
 .card-head { justify-content:space-between; margin-bottom:.65rem; }
 .extra-actions { margin:.5rem 0; }
-#file-upload-progress { display:block; width:min(100%,24rem); margin:.6rem 0; accent-color:var(--accent); }
+.upload-progress { list-style:none; padding:0; margin:.6rem 0; }
+.upload-progress li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.18rem .5rem; padding:.45rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.upload-progress :is(.muted, progress) { grid-column:1 / -1; }
+.upload-progress .remove-upload { min-height:44px; padding:.28rem .63rem; font-size:.82rem; }
+.upload-progress li[data-state='failed'] .muted { color:var(--danger); }
+.upload-progress progress { width:min(100%,24rem); accent-color:var(--accent); }
 .extra-actions button, .list-actions button, .extra-actions a, .list-actions a { min-height:2.35rem; padding:.35rem .55rem; font-size:.83rem; }
 .list-actions a, .extra-actions a { display:inline-flex; align-items:center; color:#463481; }
 .extra button[aria-pressed='true'] { border-color:#5741a2; background:#ece6fa; }

@@ -21,8 +21,6 @@ sealed class PersonalFiles(string root, string dataDirectory, PersonalIndex inde
         var id = Guid.NewGuid();
         var path = Path.Combine(root, id.ToString("N") + extension);
         var temporary = path + ".upload";
-        await writes.WaitAsync(context.RequestAborted);
-        var done = false;
         try
         {
             long size = 0;
@@ -38,12 +36,17 @@ sealed class PersonalFiles(string root, string dataDirectory, PersonalIndex inde
                 }
             }
             if (size == 0) return Problem("Choose a file with content.", 400);
-            context.RequestAborted.ThrowIfCancellationRequested();
-            File.Move(temporary, path);
-            var file = new StoredFile(id, name, extension, size, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            index.AddFile(file);
-            done = true;
-            return Results.Ok(file);
+            await writes.WaitAsync(context.RequestAborted);
+            try
+            {
+                context.RequestAborted.ThrowIfCancellationRequested();
+                File.Move(temporary, path);
+                var file = new StoredFile(id, name, extension, size, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                try { index.AddFile(file); }
+                catch { TryDelete(path); throw; }
+                return Results.Ok(file);
+            }
+            finally { writes.Release(); }
         }
         catch (BadHttpRequestException error) when (error.StatusCode == 413) { return Problem(TooLarge, 413); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -51,11 +54,7 @@ sealed class PersonalFiles(string root, string dataDirectory, PersonalIndex inde
             logger.LogWarning(error, "Could not store a personal file");
             return Problem("Could not save the file on the PC.", 503);
         }
-        finally
-        {
-            if (!done) { TryDelete(temporary); TryDelete(path); }
-            writes.Release();
-        }
+        finally { TryDelete(temporary); }
     }
 
     public IResult Read(Guid id, bool preview)

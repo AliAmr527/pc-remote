@@ -47,9 +47,11 @@ async function uploadPersonalFile(file, prefix = 'extra/', onProgress) {
     });
     request.addEventListener('load', () => {
       if (request.status >= 200 && request.status < 300) resolve(request.response);
-      else reject(Object.assign(new Error(request.response?.message || (
-        request.status === 413 ? 'Choose a file up to 10 GB.' : `Upload failed (${request.status}).`
-      )), { status: request.status }));
+      else {
+        const error = { 413: 'Choose a file up to 10 GB.', 429: 'Too many uploads are running. Try this file again shortly.' };
+        reject(Object.assign(new Error(request.response?.message || error[request.status] || `Upload failed (${request.status}).`),
+          { status: request.status }));
+      }
     });
     request.addEventListener('error', () => reject(new Error('Connection lost. Choose the file to try again.')));
     request.addEventListener('abort', () => reject(new Error('The upload stopped making progress. Choose the file to try again.')));
