@@ -24,6 +24,7 @@ let activeFolder = null;
 let folderPath = '';
 let notesSignature;
 let filesSignature;
+let inboxSignature;
 
 function updateNote() {
   noteForm.querySelector('[type="submit"]').disabled = !healthy || !dirty || saving;
@@ -37,6 +38,8 @@ function useNote(note) {
   current = note;
   title.value = note?.title || '';
   body.value = note?.body || '';
+  el('note-photo').hidden = !note?.photo;
+  if (note?.photo) el('note-photo-open').href = `/api/${extraPrefix}personal/files/${encodeURIComponent(note.photo)}?preview=true`;
   dirty = false;
   el('reload-note').hidden = true;
   el('duplicate-note').hidden = true;
@@ -69,7 +72,7 @@ function replaceDraft() { return !saving && (!dirty || window.confirm('Replace t
 
 async function chooseNote(id) {
   if (id === current?.id || !replaceDraft()) return;
-  try { useNote(await extraApi(`personal/notes/${id}`)); }
+  try { useNote(await extraApi(`personal/notes/${encodeURIComponent(id)}`)); }
   catch (error) { status(el('note-feedback'), errorText(error), true); }
 }
 
@@ -119,6 +122,7 @@ async function saveNote(asNew = false) {
   if (!healthy || saving || (!dirty && !asNew)) return;
   const original = current;
   const draft = { title: title.value, body: body.value, revision: original?.revision || 0 };
+  if (asNew && original?.photo) draft.photo = original.photo;
   const route = original && !asNew ? `personal/notes/${original.id}` : 'personal/notes';
   saving = true;
   updateNote();
@@ -237,12 +241,14 @@ function uploadRow(file) {
   meter.value = 0;
   meter.hidden = true;
   meter.setAttribute('aria-label', `Upload progress for ${file.name}`);
-  const remove = action('Remove', () => {
+  const remove = action('Remove', async () => {
     if (uploadingFile) return;
     stagedUploads = stagedUploads.filter(entry => entry !== row);
     item.remove();
     uploadProgress.hidden = !uploadProgress.childElementCount;
     updateUploadControls();
+    try { await discardPersonalUpload(file); }
+    catch { status(el('file-feedback'), 'The PC could not clear the unfinished transfer. It will expire.', true); }
   });
   remove.className = 'remove-upload';
   remove.setAttribute('aria-label', `Remove ${file.name} from the upload queue`);
@@ -407,14 +413,42 @@ for (const tab of tabs) tab.addEventListener('click', () => {
     el(button.dataset.view).hidden = !active;
     button.setAttribute('aria-pressed', String(active));
   }
-  if (view === 'files') loadFiles();
+  if (view === 'files') { loadFiles(); loadInbox(); }
   else if (view === 'shelf') loadShelf();
   else loadNotes();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'notes') loadNotes(); });
 setInterval(() => { if (!document.hidden && view === 'notes') loadNotes(); }, 3200);
+async function loadInbox() {
+  if (document.hidden || view !== 'files' || pcView) return;
+  try {
+    const files = await api('file-inbox');
+    const signature = JSON.stringify(files);
+    if (signature === inboxSignature) return;
+    inboxSignature = signature;
+    el('file-inbox').hidden = !files.length;
+    el('inbox-list').replaceChildren(...files.map(file => {
+      const row = document.createElement('li');
+      const link = downloadLink(file.name, `personal/files/${file.id}`);
+      const dismiss = action('Dismiss', async () => {
+        try { await api(`file-inbox/${file.id}/dismiss`, {}); await loadInbox(); }
+        catch (error) { status(el('file-feedback'), errorText(error), true); }
+      });
+      const detail = document.createElement('span');
+      detail.textContent = formatSize(file.bytes);
+      row.append(link, detail, dismiss);
+      return row;
+    }));
+  } catch (error) {
+    if (error.status === 401) { el('file-inbox').hidden = true; inboxSignature = undefined; }
+  }
+}
+setInterval(loadInbox, 4500);
 useNote(null);
 const initialView = new URLSearchParams(location.search).get('view');
 const initialTab = tabs.find(tab => tab.dataset.view === initialView && initialView !== 'notes');
 if (initialTab) initialTab.click();
-else loadNotes();
+else {
+  const note = new URLSearchParams(location.search).get('note');
+  loadNotes().then(() => { if (healthy && note && !dirty) return chooseNote(note); });
+}

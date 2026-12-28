@@ -132,3 +132,21 @@ html[data-theme] .remote-home .volume .transport :is([data-volume='down'], [data
 html[data-theme] .remote-home .power button { min-height: 44px; padding-inline: .55rem; }
 html[data-theme] .remote-home #restart { border: 1px solid var(--line); }
 :root[data-density='compact'] .remote-home #play-toggle { min-height: 3.55rem; }
+.capture-entry { font-size: .82rem; padding-inline: .65rem; min-height: 2.75rem; }
+.remote-home .top-actions { flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.handoff-dialog { width: min(31rem, calc(100% - 1.5rem)); max-width: none; max-height: 80dvh; overflow: auto; }
+.handoff-dialog form:not([method=dialog]) { display: grid; gap: .5rem; justify-content: stretch; }
+.handoff-dialog :is(label, textarea) { display: block; }
+.handoff-dialog :is(textarea, input:not([type=file])) {
+  width: 100%;
+  padding: .55rem;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.handoff-dialog :is(label, p) { font-size: .86rem; }
+.handoff-dialog .handoff-actions { display: flex; gap: .45rem; flex-wrap: wrap; margin-top: .45rem; }
+.handoff-dialog progress { display: block; width: 100%; margin-block: .22rem; }
+.handoff-dialog ul { padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
+#file-inbox { margin-block: .65rem; padding-block: .55rem; border-block: 1px solid var(--line); }

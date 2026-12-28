@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-sealed class RoutineStore(string file, PcActions pc, VolumeControl volume, MediaControl media, ILogger<RoutineStore> logger)
+sealed class RoutineStore(string file, PcActions pc, VolumeControl volume, MediaControl media, AudioMixer mixer, ILogger<RoutineStore> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly object gate = new();
@@ -52,7 +52,10 @@ sealed class RoutineStore(string file, PcActions pc, VolumeControl volume, Media
                 {
                     "command" => pc.Run(step.Value!),
                     "volume" => volume.Apply("set", int.Parse(step.Value!)),
-                    "play" or "pause" => await media.ApplyAsync(step.Action),
+                    "output" => mixer.SetOutput(step.Value),
+                    "mic-mute" => volume.SetMicrophoneMuted(true),
+                    "mic-unmute" => volume.SetMicrophoneMuted(false),
+                    "play" or "pause" or "next" or "previous" or "stop" => await media.ApplyAsync(step.Action),
                     "wait" => await WaitAsync(int.Parse(step.Value!)),
                     _ => "Unknown step."
                 };
@@ -78,8 +81,9 @@ sealed class RoutineStore(string file, PcActions pc, VolumeControl volume, Media
     {
         "command" => commands.Any(command => command.Id == step.Value),
         "volume" => int.TryParse(step.Value, out var level) && level is >= 0 and <= 100,
+        "output" => step.Value is { Length: > 0 and <= 500 },
         "wait" => int.TryParse(step.Value, out var seconds) && seconds is >= 1 and <= 5,
-        "play" or "pause" => true,
+        "play" or "pause" or "next" or "previous" or "stop" or "mic-mute" or "mic-unmute" => true,
         _ => false
     };
 

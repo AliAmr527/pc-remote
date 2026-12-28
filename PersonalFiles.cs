@@ -4,11 +4,179 @@ using System.Diagnostics;
 sealed class PersonalFiles(string root, string dataDirectory, PersonalIndex index, ILogger<PersonalFiles> logger)
 {
     public const long MaxFile = 10_000_000_000;
+    public const int ChunkSize = 8 * 1024 * 1024;
     private const string TooLarge = "Choose a file up to 10 GB.";
     private readonly SemaphoreSlim writes = new(1);
+    private readonly SemaphoreSlim[] uploadGates = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
+    private long nextUploadCleanup;
 
     public bool Available => Directory.Exists(root) && SafeExistingPath(root);
     public string StoragePath => root;
+
+    private SemaphoreSlim UploadGate(Guid id) => uploadGates[(uint)id.GetHashCode() % uploadGates.Length];
+    private string PartialPath(Guid id) => Path.Combine(root, id.ToString("N") + ".partial");
+
+    public async Task<IResult> BeginUpload(Guid id, string owner, ResumeDraft draft, CancellationToken cancellation)
+    {
+        if (!Available) return Problem("The PC Remote storage folder is unavailable.", 503);
+        if (draft.Size is <= 0 or > MaxFile) return Problem("Choose a nonempty file up to 10 GB.", 400);
+        var name = CleanName(draft.Name);
+        if (name.Length == 0 || id == Guid.Empty) return Problem("Choose a named file.", 400);
+        CleanExpiredUploads();
+        var gate = UploadGate(id);
+        await gate.WaitAsync(cancellation);
+        try
+        {
+            var session = index.Upload(id);
+            if (session is null)
+            {
+                if (File.Exists(PartialPath(id)) || index.File(id) is not null)
+                    return Problem("Start a new upload for this file.", 409);
+                if (!index.BeginUpload(id, owner, name, draft.Size))
+                    return Problem("Too many unfinished uploads. Retry a file already in the queue.", 429);
+                session = new UploadSession(id, owner, name, draft.Size, 0);
+            }
+            if (session.Owner != owner) return Results.NotFound();
+            if (session.Name != name || session.Size != draft.Size) return Problem("Choose the same file before resuming.", 409);
+            index.TouchUpload(id);
+            return await UploadStatus(session, cancellation);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "Could not start or resume a personal file");
+            return Problem("Could not access the upload on the PC.", 503);
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<IResult> AppendUpload(HttpContext context, Guid id, string owner, long offset)
+    {
+        if (!Available) return Problem("The PC Remote storage folder is unavailable.", 503);
+        if (offset < 0 || context.Request.ContentLength is not (>= 1 and <= ChunkSize))
+            return Problem("The file chunk is invalid.", 400);
+        var count = context.Request.ContentLength.Value;
+        var cancellation = context.RequestAborted;
+        var gate = UploadGate(id);
+        await gate.WaitAsync(cancellation);
+        try
+        {
+            var session = index.Upload(id);
+            if (session?.Owner != owner) return Results.NotFound();
+            if (index.File(id) is not null) return await UploadStatus(session, cancellation);
+            if (offset > session.Size || count > session.Size - offset)
+                return Problem("The chunk exceeds the file size.", 400);
+            var path = PartialPath(id);
+            if (File.Exists(path) && !SafeExistingPath(path)) return Results.NotFound();
+            var mismatch = false;
+            await using (var output = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                if (output.Length != offset) mismatch = true;
+                else
+                {
+                    try
+                    {
+                        output.Position = offset;
+                        await context.Request.Body.CopyToAsync(output, cancellation);
+                        if (output.Length != offset + count) throw new IOException("The chunk ended before its stated length.");
+                        await output.FlushAsync(cancellation);
+                    }
+                    catch
+                    {
+                        output.SetLength(offset);
+                        throw;
+                    }
+                }
+            }
+            index.TouchUpload(id);
+            if (mismatch || offset + count == session.Size) return await UploadStatus(session, cancellation);
+            return Results.Ok(new ResumeState(offset + count, null));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "Could not write a personal file chunk");
+            return Problem("Could not save this part of the file. Retry to continue.", 503);
+        }
+        finally { gate.Release(); }
+    }
+
+    private async Task<IResult> UploadStatus(UploadSession session, CancellationToken cancellation)
+    {
+        if (index.File(session.Id) is { } existing)
+            return ManagedPath(existing) is not null ? Results.Ok(new ResumeState(existing.Bytes, existing)) : Results.NotFound();
+        var partial = PartialPath(session.Id);
+        var extension = Extension(session.Name);
+        var final = Path.Combine(root, session.Id.ToString("N") + extension);
+        if (File.Exists(partial) && !SafeExistingPath(partial) || File.Exists(final) && !SafeExistingPath(final))
+            return Results.NotFound();
+        var recovered = !File.Exists(partial) && File.Exists(final);
+        var filePath = recovered ? final : partial;
+        var size = File.Exists(filePath) ? new FileInfo(filePath).Length : 0;
+        if (size < session.Size) return Results.Ok(new ResumeState(size, null));
+        if (size != session.Size) return Problem("The partial file is invalid.", 409);
+
+        await writes.WaitAsync(cancellation);
+        try
+        {
+            if (!recovered) File.Move(partial, final);
+            var file = new StoredFile(session.Id, session.Name, extension, size, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            try { index.AddFile(file); }
+            catch
+            {
+                File.Move(final, partial);
+                throw;
+            }
+            return Results.Ok(new ResumeState(size, file));
+        }
+        finally { writes.Release(); }
+    }
+
+    public async Task<IResult> CancelUpload(Guid id, string owner)
+    {
+        if (!Available) return Problem("The PC Remote storage folder is unavailable.", 503);
+        var gate = UploadGate(id);
+        await gate.WaitAsync();
+        try
+        {
+            var session = index.Upload(id);
+            if (session is null) return Results.NoContent();
+            if (session.Owner != owner) return Results.NotFound();
+            if (index.File(id) is null)
+            {
+                var path = PartialPath(id);
+                if (File.Exists(path) && !SafeExistingPath(path)) return Results.NotFound();
+                File.Delete(path);
+                index.ForgetUpload(id);
+            }
+            return Results.NoContent();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "Could not cancel a personal file upload");
+            return Problem("Could not remove the partial upload.", 503);
+        }
+        finally { gate.Release(); }
+    }
+
+    private void CleanExpiredUploads()
+    {
+        var now = Environment.TickCount64;
+        var next = Interlocked.Read(ref nextUploadCleanup);
+        if (now < next || Interlocked.CompareExchange(ref nextUploadCleanup, now + 3600000, next) != next) return;
+        var before = DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeMilliseconds();
+        foreach (var id in index.ExpiredUploads(before))
+        {
+            var gate = UploadGate(id);
+            if (!gate.Wait(0)) continue;
+            try
+            {
+                if (index.Upload(id)?.Touched >= before) continue;
+                var path = PartialPath(id);
+                if (File.Exists(path) && SafeExistingPath(path)) TryDelete(path);
+                if (!File.Exists(path)) index.ForgetUpload(id);
+            }
+            finally { gate.Release(); }
+        }
+    }
 
     public async Task<IResult> Upload(HttpContext context, string? supplied)
     {
@@ -256,3 +424,5 @@ sealed class PersonalFiles(string root, string dataDirectory, PersonalIndex inde
 record FolderDraft(string? Label, string? Path);
 record ShelfEntry(string Name, bool Directory, long? Bytes, bool Preview);
 record ShelfTarget(string? Path);
+record ResumeDraft(string? Name, long Size);
+record ResumeState(long Offset, StoredFile? File);

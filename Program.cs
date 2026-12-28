@@ -51,6 +51,8 @@ builder.WebHost.ConfigureKestrel(server =>
         server.Listen(network.Address, port);
 });
 builder.Services.AddSingleton<MediaControl>();
+builder.Services.AddSingleton<DisplayState>();
+builder.Services.AddSingleton<ClipboardHandoff>();
 builder.Services.AddSingleton<VolumeControl>();
 builder.Services.AddSingleton<MachineStatus>();
 builder.Services.AddSingleton<AudioMixer>();
@@ -67,7 +69,8 @@ builder.Services.AddSingleton(services => new ChatStore(Path.Combine(dataDirecto
 builder.Services.AddSingleton(new PcActions(builder.Environment.ContentRootPath));
 builder.Services.AddSingleton(services => new RoutineStore(Path.Combine(dataDirectory, "routines.json"),
     services.GetRequiredService<PcActions>(), services.GetRequiredService<VolumeControl>(),
-    services.GetRequiredService<MediaControl>(), services.GetRequiredService<ILogger<RoutineStore>>()));
+    services.GetRequiredService<MediaControl>(), services.GetRequiredService<AudioMixer>(),
+    services.GetRequiredService<ILogger<RoutineStore>>()));
 builder.Services.AddSingleton(services => new PhotoTransfer(Path.Combine(dataDirectory, "Photos"),
     services.GetRequiredService<ChatStore>(), services.GetRequiredService<ILogger<PhotoTransfer>>()));
 builder.Services.AddDataProtection()
@@ -185,7 +188,7 @@ api.MapPost("/pair", async (Pairing request, HttpContext context) =>
 }).AllowAnonymous().RequireRateLimiting("pairing");
 
 api.MapGet("/status", async (HttpContext context, string? player, ChatStore chats, MediaControl media, VolumeControl volume,
-    PcActions actions, RoutineStore routines, RemoteSettings settings, ILogger<Program> logger) =>
+    PcActions actions, RoutineStore routines, RemoteSettings settings, DisplayState display, ILogger<Program> logger) =>
 {
     var latestPcMessage = ObserveDevice(context, chats);
     var mediaState = new MediaOverview(null, [], null);
@@ -202,6 +205,7 @@ api.MapGet("/status", async (HttpContext context, string? player, ChatStore chat
     {
         mediaState.Playback, mediaState.Players, mediaState.Selected, mediaError, commandError,
         volume = volume.GetState(), microphoneMuted = volume.MicrophoneMuted(), latestPcMessage, canSleep = PowerControl.CanSleep(),
+        displayState = display.Read(),
         preferences = settings.Read().Preferences,
         routines = routines.List().Select(routine => new { routine.Id, routine.Label }),
         commands = commands.Select(command => new { command.Id, command.Label, command.OpensNotepad })
@@ -211,11 +215,28 @@ api.MapGet("/status", async (HttpContext context, string? player, ChatStore chat
 api.MapPost("/media/{action}", (string action, string? player, MediaControl media, RemoteSettings settings, ILogger<Program> logger) =>
     ApplyMedia(action, player, null, media, logger, settings.Read().Preferences.SeekSeconds));
 api.MapPost("/media/seek", (string? player, MediaSeek seek, MediaControl media, ILogger<Program> logger) =>
-    ApplyMedia("seek", player, seek.Position, media, logger));
-
-static async Task<IResult> ApplyMedia(string action, string? player, double? position, MediaControl media, ILogger<Program> logger, int skipSeconds = 10)
+    ApplyMedia("seek", player, seek.Position, media, logger, trackKey: seek.TrackKey));
+api.MapGet("/media/artwork/{key}", async (string key, string? player, MediaControl media, HttpContext context, ILogger<Program> logger) =>
 {
-    try { return ToResult(await media.ApplyAsync(action, player, position, skipSeconds)); }
+    if (key.Length != 64 || !key.All(Uri.IsHexDigit)) return Results.NotFound();
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeout.CancelAfter(TimeSpan.FromSeconds(3));
+    try
+    {
+        return await media.GetArtworkAsync(player, key, timeout.Token) is { } image
+            ? Results.File(image.Bytes, image.ContentType) : Results.NotFound();
+    }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException or System.Runtime.InteropServices.COMException)
+    {
+        logger.LogDebug(error, "Could not read the current media artwork");
+        return Results.NotFound();
+    }
+});
+
+static async Task<IResult> ApplyMedia(string action, string? player, double? position, MediaControl media, ILogger<Program> logger,
+    int skipSeconds = 10, string? trackKey = null)
+{
+    try { return ToResult(await media.ApplyAsync(action, player, position, skipSeconds, trackKey)); }
     catch (Exception error)
     {
         logger.LogWarning(error, "Windows could not complete {Action}", action);
@@ -245,6 +266,17 @@ api.MapGet("/chat", (HttpContext context, ChatStore chats) =>
 {
     ObserveDevice(context, chats);
     return Results.Ok(chats.GetMessages(DeviceId(context)));
+});
+api.MapGet("/clipboard", (HttpContext context, ClipboardHandoff clipboard) =>
+    Results.Ok(new { item = clipboard.Read(DeviceId(context), fromPc: true) }));
+api.MapPost("/clipboard", (HttpContext context, ClipboardDraft draft, ClipboardHandoff clipboard) =>
+    ToResult(clipboard.Send(DeviceId(context), fromPc: false, draft.Text)))
+    .WithMetadata(new RequestSizeLimitAttribute(128 * 1024));
+api.MapGet("/file-inbox", (HttpContext context, PersonalIndex index) => Results.Ok(index.Inbox(DeviceId(context))));
+api.MapPost("/file-inbox/{file:guid}/dismiss", (Guid file, HttpContext context, PersonalIndex index) =>
+{
+    index.DismissFile(DeviceId(context), file);
+    return Results.NoContent();
 });
 api.MapPost("/chat", (HttpContext context, ChatStore chats, ChatDraft draft) =>
 {
@@ -281,6 +313,13 @@ portal.MapGet("/status", (ChatStore chats, MachineStatus machine, RoutineStore r
 }));
 portal.MapGet("/devices/{id:guid}/chat", (Guid id, ChatStore chats) =>
     chats.GetMessages(id) is { } messages ? Results.Ok(messages) : Results.NotFound());
+portal.MapGet("/devices/{id:guid}/clipboard", (Guid id, ChatStore chats, ClipboardHandoff clipboard) =>
+    chats.GetMessages(id) is null ? Results.NotFound() : Results.Ok(new { item = clipboard.Read(id, fromPc: false) }));
+portal.MapPost("/devices/{id:guid}/clipboard", (Guid id, ClipboardDraft draft, ChatStore chats, ClipboardHandoff clipboard) =>
+    chats.GetMessages(id) is null ? Results.NotFound() : ToResult(clipboard.Send(id, fromPc: true, draft.Text)))
+    .WithMetadata(new RequestSizeLimitAttribute(128 * 1024));
+portal.MapPost("/devices/{id:guid}/files/{file:guid}", (Guid id, Guid file, ChatStore chats, PersonalIndex index) =>
+    chats.GetMessages(id) is not null && index.ShareFile(id, file) ? Results.NoContent() : Results.NotFound());
 portal.MapPost("/devices/{id:guid}/chat", (Guid id, ChatStore chats, ChatDraft draft) =>
     chats.Send(id, draft, fromPc: true));
 portal.MapPost("/devices/{device:guid}/chat/delete/{id:guid}", (Guid device, Guid id, PhotoTransfer photos, CancellationToken cancellation) =>
@@ -299,9 +338,10 @@ portal.MapPost("/devices/{id:guid}/rename", (Guid id, DeviceName request, ChatSt
     if (label is null or { Length: 0 or > 40 }) return ToResult("Enter a device name of up to 40 characters.");
     return ToResult(chats.Rename(id, label) ? null : "Could not rename that device.");
 });
-portal.MapPost("/devices/{id:guid}/revoke", (Guid id, ChatStore chats) =>
+portal.MapPost("/devices/{id:guid}/revoke", (Guid id, ChatStore chats, ClipboardHandoff clipboard) =>
 {
     if (!chats.Revoke(id)) return ToResult("Could not remove access for that device.");
+    clipboard.Revoke(id);
     pairingCode.Rotate();
     return Results.NoContent();
 });

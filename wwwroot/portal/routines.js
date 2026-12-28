@@ -9,6 +9,7 @@ const renderRoutinePanel = (() => {
   const empty = document.getElementById('empty-routines');
   const add = document.getElementById('add-step');
   let commands = [];
+  let outputs = [];
   let current = null;
   let signature;
 
@@ -27,16 +28,22 @@ const renderRoutinePanel = (() => {
     const type = document.createElement('select');
     type.setAttribute('aria-label', 'Step action');
     type.append(new Option('Set volume', 'volume'), new Option('Run command', 'command'), new Option('Wait', 'wait'),
-      new Option('Play', 'play'), new Option('Pause', 'pause'));
+      new Option('Set audio output', 'output'), new Option('Play', 'play'), new Option('Pause', 'pause'),
+      new Option('Next track', 'next'), new Option('Previous track', 'previous'), new Option('Stop playback', 'stop'),
+      new Option('Mute microphone', 'mic-mute'), new Option('Unmute microphone', 'mic-unmute'));
     type.value = step.action;
     const value = document.createElement('span');
     function updateValue(supplied) {
       value.replaceChildren();
-      if (type.value === 'command') {
+      if (type.value === 'command' || type.value === 'output') {
+        const output = type.value === 'output';
         const picker = document.createElement('select');
-        picker.setAttribute('aria-label', 'Command');
+        picker.setAttribute('aria-label', output ? 'Audio output' : 'Command');
         picker.required = true;
-        picker.append(new Option('Choose a command', ''), ...commands.map(command => new Option(command.label, command.id)));
+        const choices = output ? outputs : commands;
+        picker.append(new Option(output ? 'Choose an audio output' : 'Choose a command', ''),
+          ...choices.map(choice => new Option(choice.label, choice.id)));
+        if (supplied && !choices.some(choice => choice.id === supplied)) picker.add(new Option('Previously selected (unavailable)', supplied));
         picker.value = supplied || '';
         value.append(picker);
       } else if (type.value === 'volume' || type.value === 'wait') {
@@ -60,7 +67,9 @@ const renderRoutinePanel = (() => {
     add.disabled = steps.children.length >= 8;
   }
 
-  function edit(routine) {
+  async function edit(routine) {
+    try { outputs = (await api('portal/extra/mixer')).outputs; }
+    catch { outputs = []; }
     current = routine?.id || null;
     name.value = routine?.label || '';
     note.textContent = '';

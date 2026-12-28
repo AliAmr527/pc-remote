@@ -13,9 +13,12 @@
   <link rel="stylesheet" href="/chat.css">
   <link rel="stylesheet" href="/themes.css">
   <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/home.css">
   <script src="/nav.js" defer></script>
   <script src="/chat.js" defer></script>
+  <script src="/capture.js" defer></script>
   <script src="/keyboard.js" defer></script>
+  <script src="/home.js" defer></script>
   <script src="/remote.js" defer></script>
   <title>PC Remote</title>
 </head>
@@ -40,8 +43,14 @@
       </form>
     </section>
 
+    <p id="notice" role="status" aria-live="polite"></p>
     <div id="remote" hidden>
       <div id="controls-panel">
+      <section class="home-pins" aria-labelledby="pins-heading">
+        <div class="pins-heading"><h2 id="pins-heading">Pinned</h2><button id="edit-pins" type="button" aria-haspopup="dialog">Customize</button></div>
+        <div id="pin-list" class="pin-list"></div>
+        <p id="pins-empty" hidden>Pin controls, commands, or routines for quick access.</p>
+      </section>
       <section class="deck" aria-label="Playback controls">
         <label class="player-choice" for="player">Media player<select id="player"><option value="">Automatic</option></select></label>
         <div class="screen">
@@ -50,10 +59,12 @@
             <span class="playback-state"><span class="playback-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="playback-status">Idle</span></span>
           </div>
           <div class="now-playing">
-            <div class="record-art" aria-hidden="true"></div>
+            <div id="track-art" class="record-art" aria-hidden="true"></div>
             <div class="track-info">
               <h2 id="track">Nothing playing</h2>
               <p id="artist">Start playback on your PC.</p>
+              <p id="track-album" hidden></p>
+              <p id="active-player" hidden></p>
             </div>
           </div>
           <div id="playback-timeline" hidden>
@@ -94,6 +105,7 @@
           <button id="save-phone-screenshot" type="button" disabled><span class="app-icon" aria-hidden="true"></span>Save phone screenshot</button>
           <input id="phone-screenshot" type="file" accept="image/*,.heic,.heif" hidden>
         </div>
+        <p id="display-status" class="inline-feedback" role="status"></p>
         <p id="quick-command-note" class="inline-feedback" role="status"></p>
         <div id="command-list"></div>
         <p id="command-note">On your PC, open <strong>Edit Commands</strong> to add a button.</p>
@@ -164,7 +176,21 @@
       </section>
     </div>
 
-    <p id="notice" role="status" aria-live="polite"></p>
+    <dialog id="pin-editor" aria-labelledby="pin-editor-heading">
+      <h2 id="pin-editor-heading">Customize home</h2>
+      <ol id="pin-order"></ol>
+      <form id="pin-add-form">
+        <label class="sr-only" for="pin-choice">Shortcut to pin</label>
+        <select id="pin-choice"></select>
+        <button type="submit">Add</button>
+      </form>
+      <p id="pin-editor-note" role="status"></p>
+      <form method="dialog">
+        <button type="button" id="reset-pins">Reset</button>
+        <button value="cancel">Cancel</button>
+        <button class="primary" value="save">Save</button>
+      </form>
+    </dialog>
     <dialog id="notepad-keyboard" aria-labelledby="notepad-heading">
       <h2 id="notepad-heading">Type in Notepad</h2>
       <form id="notepad-form">

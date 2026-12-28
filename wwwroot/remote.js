@@ -25,6 +25,7 @@ const powerConfirmation = byId('confirm-power');
 const playerSelect = byId('player');
 const timeline = byId('playback-timeline');
 const seek = byId('seek');
+const trackArt = byId('track-art');
 const routineList = byId('routine-list');
 const confirmation = byId('confirm-restart');
 const notepadKeyboard = byId('notepad-keyboard');
@@ -48,6 +49,7 @@ function requestedView() {
 const skipButtons = transport.filter(button => ['rewind', 'forward'].includes(button.dataset.action));
 const routinesPanel = byId('routines-panel');
 const chat = createChat(chatPanel, { isPc: false });
+const homePins = setupHomePins();
 chat.setThread('chat');
 let available = [];
 let audioAvailable = false;
@@ -64,16 +66,31 @@ let routineSignature;
 let canSleep = false;
 let pendingPower;
 let currentProgress;
-let seeking = false;
+let progressAt = 0;
+let activeTrack;
+let seeking;
+let artworkPath = '';
 let startResolved = false;
 let showTimeline = true;
 let confirmDisplayOff = false;
 let skipSeconds = 10;
+let actualDisplay;
+let pendingDisplay;
+let lastSeen = 0;
+let savedSeen = 0;
 try { lastRead = localStorage.getItem('pc-remote-last-read'); } catch {}
 try { currentPlayer = localStorage.getItem('pc-remote-player') || ''; } catch {}
+try { lastSeen = Number(localStorage.getItem('pc-remote-last-seen')) || 0; } catch {}
 
 function setConnection(state) {
   connected = state === 'connected';
+  if (connected) {
+    lastSeen = Date.now();
+    if (lastSeen - savedSeen >= 10000) {
+      savedSeen = lastSeen;
+      try { localStorage.setItem('pc-remote-last-seen', String(lastSeen)); } catch {}
+    }
+  }
   if (connection.dataset.state !== state) {
     connection.dataset.state = state;
     connection.textContent = { connected: 'Connected', offline: 'PC offline', pairing: 'Pairing needed' }[state];
@@ -98,13 +115,14 @@ function updateButtons() {
   playerSelect.disabled = !connected;
   restart.disabled = !connected;
   notepadSubmit.disabled = !connected || !notepadText.value.length;
+  homePins.update([...commandList.children, ...routineList.children].map(button => [button.dataset.pin, button]), connected);
 }
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function render({ playback, mediaError, commandError, commands, volume, players, selected, routines, microphoneMuted: micState, canSleep: sleepAllowed, preferences }) {
+function render({ playback, mediaError, commandError, commands, volume, players, selected, routines, microphoneMuted: micState, canSleep: sleepAllowed, displayState, preferences }) {
   if (preferences) {
     window.pcRemoteTheme.apply(preferences);
     pointerSpeed = preferences.pointerSpeed;
@@ -126,6 +144,13 @@ function render({ playback, mediaError, commandError, commands, volume, players,
     showView(requestedView());
   }
   canSleep = sleepAllowed;
+  actualDisplay = displayState;
+  setText(byId('display-status'), ({ on: 'Display on', off: 'Display off', dimmed: 'Display dimmed' })[actualDisplay] || '');
+  if (pendingDisplay && (actualDisplay === pendingDisplay.state || Date.now() >= pendingDisplay.until)) {
+    setText(notice, actualDisplay === pendingDisplay.state ? `Windows reports the display is ${actualDisplay}.` :
+      'Windows accepted the request. Display state could not be confirmed.');
+    pendingDisplay = null;
+  }
   if (!mediaError && currentPlayer !== (selected || '')) setPlayer(selected || '');
   const signatureOfPlayers = JSON.stringify(players);
   if (playerSignature !== signatureOfPlayers) {
@@ -135,12 +160,19 @@ function render({ playback, mediaError, commandError, commands, volume, players,
   if (playerSelect.value !== currentPlayer) playerSelect.value = currentPlayer;
   const playing = playback?.status === 'Playing';
   if (playbackScreen.dataset.playing !== String(playing)) playbackScreen.dataset.playing = String(playing);
-  const source = playback?.source.replace(/\.exe$/i, '');
+  const source = playback?.playerLabel || playback?.source.replace(/\.exe$/i, '');
   const activeTitle = playback?.title || source || 'Untitled media';
   setText(byId('track'), playback ? activeTitle : 'Nothing playing');
   setText(byId('artist'), playback
-    ? (playback.artist || (source !== activeTitle ? source : ''))
+    ? (playback.artist || '')
     : (mediaError || 'Start playback on your PC.'));
+  byId('artist').hidden = Boolean(playback && !playback.artist);
+  setText(byId('track-album'), playback?.album || '');
+  byId('track-album').hidden = !playback?.album;
+  setText(byId('active-player'), source || '');
+  byId('active-player').hidden = !source || source === activeTitle;
+  activeTrack = playback?.trackKey;
+  renderArtwork(playback);
   setText(byId('playback-status'), playback?.status || 'Idle');
   const action = playing ? 'pause' : 'play';
   if (play.dataset.action !== action) {
@@ -174,6 +206,7 @@ function render({ playback, mediaError, commandError, commands, volume, players,
     commandList.replaceChildren(...commands.map(({ id, label, opensNotepad }) => {
       const button = document.createElement('button');
       button.type = 'button';
+      button.dataset.pin = `command:${id}`;
       button.textContent = label;
       const path = `commands/${encodeURIComponent(id)}`;
       if (opensNotepad) {
@@ -204,6 +237,7 @@ function render({ playback, mediaError, commandError, commands, volume, players,
     routineList.replaceChildren(...routines.map(routine => {
       const button = document.createElement('button');
       button.type = 'button';
+      button.dataset.pin = `routine:${routine.id}`;
       button.textContent = routine.label;
       button.addEventListener('click', () => send(`routines/${routine.id}/run`, {}, `Finished ${routine.label}.`));
       return button;
@@ -223,17 +257,44 @@ function playerQuery(id = currentPlayer) {
 
 function formatDuration(value) {
   const total = Math.max(0, Math.floor(value));
-  const minute = Math.floor(total / 60);
-  return `${minute}:${String(total % 60).padStart(2, '0')}`;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }
 
 function showTime(progress, position) {
   setText(byId('elapsed-time'), formatDuration(position - progress.start));
-  setText(byId('remaining-time'), `−${formatDuration(progress.end - position)}`);
+  setText(byId('remaining-time'), formatDuration(progress.end - progress.start));
+  const description = `${byId('elapsed-time').textContent} of ${byId('remaining-time').textContent}`;
+  if (seek.getAttribute('aria-valuetext') !== description) seek.setAttribute('aria-valuetext', description);
+}
+
+function renderArtwork(playback) {
+  const path = playback?.hasArtwork && /^[a-f0-9]{64}$/i.test(playback.trackKey)
+    ? `/api/media/artwork/${playback.trackKey}${playerQuery()}` : '';
+  if (artworkPath === path) return;
+  artworkPath = path;
+  trackArt.replaceChildren();
+  delete trackArt.dataset.cover;
+  if (!path) return;
+  const image = document.createElement('img');
+  image.alt = '';
+  image.hidden = true;
+  image.decoding = 'async';
+  image.onload = () => {
+    if (image.parentElement !== trackArt) return;
+    image.hidden = false;
+    trackArt.dataset.cover = '';
+  };
+  image.onerror = () => image.remove();
+  trackArt.append(image);
+  image.src = path;
 }
 
 function renderProgress(progress) {
   currentProgress = progress;
+  progressAt = performance.now();
   timeline.hidden = !showTimeline || !progress;
   if (!progress || seeking) return;
   seek.min = progress.canSeek ? progress.min : progress.start;
@@ -242,20 +303,45 @@ function renderProgress(progress) {
   showTime(progress, progress.position);
 }
 
+function tickProgress() {
+  if (!connected || document.hidden || timeline.hidden || seeking || sending || !currentProgress?.rate) return;
+  const { position, rate, start, end } = currentProgress;
+  const elapsed = (performance.now() - progressAt) / 1000;
+  const current = Math.max(start, Math.min(end, position + elapsed * rate));
+  seek.value = current;
+  showTime(currentProgress, current);
+}
+
 playerSelect.addEventListener('change', () => {
   setPlayer(playerSelect.value);
+  available = [];
+  activeTrack = undefined;
+  renderArtwork(null);
+  renderProgress(null);
+  updateButtons();
   refresh();
 });
 seek.addEventListener('input', () => {
   if (!currentProgress) return;
-  seeking = true;
-  showTime(currentProgress, Number(seek.value));
+  seeking ||= { track: activeTrack, player: currentPlayer, progress: currentProgress };
+  showTime(seeking.progress, Number(seek.value));
 });
 seek.addEventListener('change', () => {
-  seeking = false;
-  send(`media/seek${playerQuery()}`, { position: Number(seek.value) });
+  const drag = seeking;
+  seeking = null;
+  if (!drag || !currentProgress?.canSeek || drag.track !== activeTrack || drag.player !== currentPlayer) {
+    renderProgress(currentProgress);
+    return;
+  }
+  send(`media/seek${playerQuery(drag.player)}`, { position: Number(seek.value), trackKey: drag.track });
 });
-seek.addEventListener('blur', () => { seeking = false; });
+function cancelSeek() {
+  if (!seeking) return;
+  seeking = null;
+  renderProgress(currentProgress);
+}
+seek.addEventListener('blur', cancelSeek);
+seek.addEventListener('pointercancel', cancelSeek);
 
 function showPairing() {
   if (notepadKeyboard.open) notepadKeyboard.close();
@@ -271,9 +357,12 @@ function refresh() {
 
 async function readStatus() {
   try {
-    const requestedPlayer = currentPlayer;
-    let status = await api(`status${playerQuery(requestedPlayer)}`);
-    if (requestedPlayer !== currentPlayer) status = await api(`status${playerQuery()}`);
+    let requestedPlayer;
+    let status;
+    do {
+      requestedPlayer = currentPlayer;
+      status = await api(`status${playerQuery(requestedPlayer)}`);
+    } while (requestedPlayer !== currentPlayer);
     if (sending) return;
     render(status);
     pairing.hidden = true;
@@ -291,7 +380,8 @@ async function readStatus() {
       showPairing();
     } else {
       setConnection('offline');
-      notice.textContent = 'Check that PC Remote is running and both devices are on your home network.';
+      const seen = lastSeen ? ` Last seen ${new Date(lastSeen).toLocaleString()}.` : '';
+      setText(notice, `Check that PC Remote is running and both devices are on your home network.${seen}`);
     }
   }
 }
@@ -335,16 +425,23 @@ async function send(path, body, done = '', feedback = notice) {
   return sent;
 }
 
+async function requestDisplay(state, confirm = false) {
+  if (sending || !connected) return;
+  pendingDisplay = { state, until: Date.now() + 5500 };
+  const accepted = await send(`power/display-${state}`, confirm ? { confirm } : {}, 'Waiting for Windows to report the display state…');
+  if (!accepted) pendingDisplay = null;
+}
+
 screenOff.addEventListener('click', () => {
   if (sending) return;
   if (confirmDisplayOff) openPowerConfirmation('display-off');
-  else send('power/display-off', {}, 'Display-off request sent.', quickCommandNote);
+  else requestDisplay('off');
 });
-screenOn.addEventListener('click', () => send('power/display-on', {}, 'Screen on request sent.', quickCommandNote));
+screenOn.addEventListener('click', () => requestDisplay('on'));
 mic.addEventListener('click', () => {
   if (microphoneMuted === null) return;
   const muted = !microphoneMuted;
-  send('microphone/mute', { muted }, muted ? 'Microphone muted.' : 'Microphone unmuted.', quickCommandNote);
+  send('microphone/mute', { muted }, muted ? 'Microphone muted.' : 'Microphone unmuted.');
 });
 saveScreenshot.addEventListener('click', () => screenshotInput.click());
 screenshotInput.addEventListener('change', async () => {
@@ -433,12 +530,13 @@ for (const button of powerButtons) button.addEventListener('click', () => openPo
 powerConfirmation.addEventListener('close', () => {
   if (powerConfirmation.returnValue !== 'confirm') return;
   if (pendingPower === 'display-off') {
-    send('power/display-off', { confirm: true }, 'Display-off request sent.', quickCommandNote);
+    requestDisplay('off', true);
   } else {
     send(`power/${pendingPower}`, { confirm: true });
   }
 });
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(tickProgress, 250);
 setInterval(() => { if (!document.hidden && !sending) refresh(); }, 2200);
 refresh();

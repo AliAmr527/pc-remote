@@ -1,0 +1,44 @@
+.home-pins { grid-column: 1 / -1; min-width: 0; margin-bottom: .9rem; }
+.pins-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .55rem; }
+.pins-heading h2 { font-size: 1.16rem; }
+#edit-pins { min-height: 2.75rem; padding-inline: .8rem; font-size: .85rem; }
+.pin-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: .45rem; }
+html[data-theme] .pin-list > :is(button, a) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 3.25rem;
+  min-width: 0;
+  padding: .53rem .72rem;
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: var(--key-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pin-list a span { color: var(--muted); font-size: .76rem; font-weight: 500; line-height: 1.25; }
+.pin-list a:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+#pins-empty, #pin-editor-note { color: var(--muted); font-size: .85rem; }
+.pin-list:empty, #pin-order:empty, #pin-editor-note:empty, #notice:empty { display: none; }
+#pin-editor { width: min(32rem, calc(100% - 1.5rem)); max-width: none; max-height: 80dvh; overflow: auto; }
+#pin-order { list-style: none; padding: 0; margin: .65rem 0 0; }
+#pin-order li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+#pin-order li > span { min-width: 0; overflow-wrap: anywhere; }
+#pin-order li > div { display: flex; flex: none; gap: .25rem; }
+#pin-order button { padding: 0; min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+#pin-add-form { flex-wrap: nowrap; }
+#pin-choice { flex: 1 1 auto; min-width: 0; }
+.remote-home .record-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.remote-home .record-art[data-cover] { border-radius: 16%; overflow: hidden; }
+.remote-home .record-art[data-cover]::before, .remote-home .record-art[data-cover]::after { visibility: hidden; }
+.remote-home #active-player { font-size: .75rem; color: var(--screen-muted); }
+.remote-home #track-album { font-size: .79rem; }
+.remote-home .seek-times { font-variant-numeric: tabular-nums; }
+.remote-home #seek { min-height: 2.65rem; }
+@media (min-width: 760px) { .home-pins { margin-bottom: 0; } }

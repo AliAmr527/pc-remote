@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/shell.css">
   <script src="/nav.js" defer></script>
   <script src="/chat.js" defer></script>
+  <script src="/capture.js" defer></script>
   <script src="/extra.js" defer></script>
   <script src="/personal/personal.js" defer></script>
 </head>
@@ -43,12 +44,17 @@
           <label for="note-body">Note</label><textarea id="note-body" maxlength="20000" placeholder="Write a note" rows="8"></textarea>
           <div class="extra-actions"><button class="primary" type="submit" disabled>Save note</button><button id="reload-note" type="button" hidden>Reload saved</button><button id="duplicate-note" type="button" hidden>Save as new</button><button id="remove-note" type="button" hidden>Delete note</button></div>
         </form>
+        <p id="note-photo" hidden><a id="note-photo-open" target="_blank" rel="noopener">View attached photo</a></p>
         <p id="note-feedback" class="inline-status" role="status"></p>
       </section>
     </div>
 
     <section id="files" class="extra-card" hidden>
       <div class="card-head"><h2>Files</h2><span id="file-location" class="muted" hidden></span></div>
+      <section id="file-inbox" hidden>
+        <h3>Sent from PC</h3>
+        <ul id="inbox-list" class="extra-list"></ul>
+      </section>
       <form id="file-upload" class="extra-actions" aria-describedby="upload-limit">
         <button type="button" data-file-picker="upload-file" disabled>Add files</button>
         <button type="button" data-file-picker="upload-media" disabled>Add photos &amp; videos</button>
@@ -56,7 +62,7 @@
         <input id="upload-media" type="file" accept="image/*,video/*" multiple hidden>
         <button id="upload-selected" class="primary" type="submit" disabled>Upload</button>
       </form>
-      <p id="upload-limit" class="muted">Add files from several locations before uploading. Up to 10 GB per file.</p>
+      <p id="upload-limit" class="muted">Add files from several locations before uploading. Up to 10 GB per file. Retry or reselect the same file to resume within 24 hours.</p>
       <ul id="file-upload-progress" class="upload-progress" aria-label="Upload queue" hidden></ul>
       <p id="file-feedback" class="inline-status" role="status"></p>
       <label for="file-search" class="muted">Search files</label><input id="file-search" class="field-input" type="search" maxlength="120">
