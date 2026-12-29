@@ -27,7 +27,8 @@ try {
         New-Item -ItemType Directory -Path $packageFolder | Out-Null
         Copy-Item -LiteralPath $kit -Destination $setup -Recurse
         $app = Join-Path $setup 'App'
-        dotnet publish $project -c Release -r $rid --self-contained true "-p:Version=$Version" -p:NuGetAudit=true '-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904' -o $app | Out-Host
+        # Ship without application debug symbols, whose lookup path can include build-machine folders.
+        dotnet publish $project -c Release -r $rid --self-contained true "-p:Version=$Version" -p:DebugType=none -p:DebugSymbols=false -p:NuGetAudit=true '-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904' -o $app | Out-Host
 
         $exe = Join-Path $app 'PCRemote.exe'
         $expectedMachine = if ($architecture -eq 'x64') { 0x8664 } else { 0xaa64 }
@@ -60,6 +61,9 @@ try {
             }
         }
 
+        $privateFileNames = '^(appsettings.*\.json|commands\.json|chats\.json|routines\.json|\.env(?:\..*)?|.+\.(?:sqlite\d*|db|key|pem|pfx)(?:-wal|-shm)?)$'
+        $privateFiles = Get-ChildItem -LiteralPath $app -File -Recurse -Force | Where-Object Name -Match $privateFileNames
+        if ($privateFiles) { throw 'Personal settings, user data, or key files were found in the installer payload.' }
         Copy-Item -LiteralPath (Join-Path $source 'LICENSE'),(Join-Path $source 'THIRD_PARTY_NOTICES.md') -Destination $app
         Set-Content -LiteralPath (Join-Path $app 'commands.example.json') -Value '[]'
         @{ name = 'PC Remote'; version = $Version; architecture = $architecture; runtime = $rid } |
