@@ -4,7 +4,7 @@ async function api(path, body) {
   const controller = new AbortController();
   const upload = body instanceof FormData;
   const restoring = path.includes('/layouts/') && path.endsWith('/restore');
-  const timeout = setTimeout(() => controller.abort(), restoring ? 90000 : upload ? 50000 : path.startsWith('routines/') ? 55000 : 6500);
+  const timeout = setTimeout(() => controller.abort(), restoring ? 90000 : upload ? 50000 : /^(portal\/remote\/)?routines\//.test(path) ? 55000 : 6500);
   const options = { cache: 'no-store', signal: controller.signal };
   if (body !== undefined) {
     options.method = 'POST';
@@ -164,12 +164,12 @@ async function copyChatText(text, root = document.body) {
   finally { field.remove(); focused?.focus({ preventScroll: true }); }
 }
 
-function setupClipboardHandoff(root) {
+function setupClipboardHandoff(root, actions) {
   const open = document.createElement('button');
   open.type = 'button';
   open.textContent = 'Clipboard';
   open.setAttribute('aria-haspopup', 'dialog');
-  root.querySelector('.chat-photo').after(open);
+  actions.append(open);
 
   const dialog = document.createElement('dialog');
   dialog.className = 'handoff-dialog';
@@ -347,12 +347,12 @@ async function quickShare(message, asset, isPc) {
   dialog.showModal();
 }
 
-function setupFileSend(root) {
+function setupFileSend(root, actions) {
   const open = document.createElement('button');
   open.type = 'button';
   open.textContent = 'Send files';
   open.setAttribute('aria-haspopup', 'dialog');
-  root.querySelector('.chat-photo').after(open);
+  actions.append(open);
   const dialog = document.createElement('dialog');
   dialog.className = 'handoff-dialog';
   dialog.setAttribute('aria-labelledby', 'send-files-heading');
@@ -459,8 +459,11 @@ function createChat(root, { isPc }) {
   const clear = root.querySelector('.chat-clear');
   const clearAll = root.querySelector('.all-chats-clear');
   const heading = root.querySelector('h2');
-  const clipboard = setupClipboardHandoff(root);
-  const fileSend = isPc ? setupFileSend(root) : null;
+  const actions = document.createElement('div');
+  actions.className = 'chat-accessories';
+  photoForm.after(actions);
+  const clipboard = setupClipboardHandoff(root, actions);
+  const fileSend = isPc ? setupFileSend(root, actions) : null;
   const dialog = document.createElement('dialog');
   dialog.className = 'chat-delete-dialog';
   dialog.innerHTML = `<h2 id="chat-delete-heading"></h2><p id="chat-delete-detail"></p>

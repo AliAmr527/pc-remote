@@ -1,6 +1,6 @@
 'use strict';
 
-function setupKeyboard(panel, getSpeed) {
+function setupKeyboard(panel, getSpeed, sendRemote) {
   const pad = panel.querySelector('.trackpad');
   const buttons = [...panel.querySelectorAll('[data-pointer], [data-key], [data-scroll]')];
   const form = panel.querySelector('#keyboard-form');
@@ -57,7 +57,7 @@ function setupKeyboard(panel, getSpeed) {
     if (!motion && !next) return;
     pumping = true;
     try {
-      await api('input', motion || next.input);
+      await sendRemote('input', motion || next.input);
       next?.done(true);
       if (note.dataset.error === 'true') note.textContent = '';
       note.dataset.error = '';

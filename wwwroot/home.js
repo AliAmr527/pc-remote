@@ -79,7 +79,7 @@ function setupHomePins() {
     get('pins-empty').hidden = saved.length > 0;
     for (const [id, control] of tiles) {
       if (id === 'latest-note') {
-        control.href = latestNote ? `/personal/?note=${encodeURIComponent(latestNote.id)}` : '/personal/';
+        control.href = appHref('/personal/', latestNote ? { note: latestNote.id } : undefined);
         const label = latestNote?.title || 'Open notes';
         if (control.lastElementChild.textContent !== label) control.lastElementChild.textContent = label;
         continue;
@@ -97,7 +97,7 @@ function setupHomePins() {
     nextNoteRead = Date.now() + 15000;
     noteReading = true;
     try {
-      const notes = await api('extra/personal/notes');
+      const notes = await api(pcView ? 'portal/extra/personal/notes' : 'extra/personal/notes');
       if (online) latestNote = notes.items[0];
     } catch (error) {
       if (error.status === 401 || !online) latestNote = undefined;

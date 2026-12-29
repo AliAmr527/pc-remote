@@ -57,7 +57,7 @@ function offline(error) {
   healthy = false;
   connection(false, error);
   access.hidden = false;
-  status(access, error?.status === 401 ? 'Open Controls and pair this iPhone to use Personal.' : errorText(error), true);
+  status(access, error?.status === 401 ? 'Pair this device in Remote to continue.' : errorText(error), true);
   updateNote();
 }
 

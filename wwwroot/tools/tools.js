@@ -316,7 +316,7 @@ async function refresh() {
     wakeDisplays.disabled = true;
     connection(false, error);
     pageNote.hidden = false;
-    status(pageNote, error.status === 401 ? 'Open Controls and pair this iPhone to use Desktop tools.' : errorText(error), true);
+    status(pageNote, error.status === 401 ? 'Pair this device in Remote to continue.' : errorText(error), true);
   } finally { refreshing = false; }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

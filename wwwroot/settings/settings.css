@@ -41,4 +41,6 @@
   .theme-options { gap: .52rem; }
   .theme-option { padding: .42rem; }
   .slider-setting { column-gap: .32rem; }
+  .setting-row:has(select) { display: grid; gap: .32rem; }
+  .setting-row select { width: 100%; max-width: none; min-height: 2.75rem; }
 }

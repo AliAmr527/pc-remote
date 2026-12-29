@@ -39,7 +39,7 @@ if (!firstInstance)
     return;
 }
 
-const string cookieName = "PCRemoteSession";
+var cookieName = options["SessionCookieName"] ?? "PCRemoteSession";
 IReadOnlyList<HomeNetwork> networks = options.GetValue("LoopbackOnly", false) ? [] : HomeNetwork.Find();
 var allowedHosts = networks.Select(network => network.Address.ToString())
     .Append("127.0.0.1").Append("localhost").ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -186,6 +186,14 @@ app.Use(async (context, next) =>
         return;
     }
 
+    if ((HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) &&
+        request.Path.Value?.TrimEnd('/') is "/portal" or "/portal/index.html" &&
+        request.Query["view"].ToString() is not ("chat" or "manage"))
+    {
+        context.Response.Redirect("/?from=pc");
+        return;
+    }
+
     await next(context);
 });
 app.UseDefaultFiles();
@@ -214,80 +222,8 @@ api.MapPost("/pair", async (Pairing request, HttpContext context) =>
     return Results.NoContent();
 }).AllowAnonymous().RequireRateLimiting("pairing");
 
-api.MapGet("/status", async (HttpContext context, string? player, ChatStore chats, MediaControl media, VolumeControl volume,
-    PcActions actions, RoutineStore routines, RemoteSettings settings, DisplayState display, ILogger<Program> logger) =>
-{
-    var latestPcMessage = ObserveDevice(context, chats);
-    var mediaState = new MediaOverview(null, [], null);
-    string? mediaError = null;
-    try { mediaState = await media.GetStateAsync(player); }
-    catch (Exception error)
-    {
-        logger.LogWarning(error, "Could not read the active Windows media session");
-        mediaError = "Windows media controls are unavailable.";
-    }
-
-    var (commands, commandError) = actions.ReadCommands();
-    return Results.Ok(new
-    {
-        mediaState.Playback, mediaState.Players, mediaState.Selected, mediaError, commandError,
-        volume = volume.GetState(), microphoneMuted = volume.MicrophoneMuted(), latestPcMessage, canSleep = PowerControl.CanSleep(),
-        displayState = display.Read(),
-        preferences = settings.Read().Preferences,
-        routines = routines.List().Select(routine => new { routine.Id, routine.Label }),
-        commands = commands.Select(command => new { command.Id, command.Label, command.OpensNotepad })
-    });
-});
-
-api.MapPost("/media/{action}", (string action, string? player, MediaControl media, RemoteSettings settings, ILogger<Program> logger) =>
-    ApplyMedia(action, player, null, media, logger, settings.Read().Preferences.SeekSeconds));
-api.MapPost("/media/seek", (string? player, MediaSeek seek, MediaControl media, ILogger<Program> logger) =>
-    ApplyMedia("seek", player, seek.Position, media, logger, trackKey: seek.TrackKey));
-api.MapGet("/media/artwork/{key}", async (string key, string? player, MediaControl media, HttpContext context, ILogger<Program> logger) =>
-{
-    if (key.Length != 64 || !key.All(Uri.IsHexDigit)) return Results.NotFound();
-    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
-    timeout.CancelAfter(TimeSpan.FromSeconds(3));
-    try
-    {
-        return await media.GetArtworkAsync(player, key, timeout.Token) is { } image
-            ? Results.File(image.Bytes, image.ContentType) : Results.NotFound();
-    }
-    catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException or System.Runtime.InteropServices.COMException)
-    {
-        logger.LogDebug(error, "Could not read the current media artwork");
-        return Results.NotFound();
-    }
-});
-
-static async Task<IResult> ApplyMedia(string action, string? player, double? position, MediaControl media, ILogger<Program> logger,
-    int skipSeconds = 10, string? trackKey = null)
-{
-    try { return ToResult(await media.ApplyAsync(action, player, position, skipSeconds, trackKey)); }
-    catch (Exception error)
-    {
-        logger.LogWarning(error, "Windows could not complete {Action}", action);
-        return ToResult("Windows could not complete that media action.");
-    }
-}
-
-api.MapPost("/volume/{action}", (string action, VolumeControl volume, RemoteSettings settings) =>
-    ToResult(volume.Apply(action, stepPercent: settings.Read().Preferences.VolumeStep)));
-api.MapPost("/microphone/mute", (MicrophoneMute request, VolumeControl volume) => request.Muted is { } muted
-    ? ToResult(volume.SetMicrophoneMuted(muted)) : Results.BadRequest(new { message = "Choose mute or unmute." }));
-api.MapPost("/commands/{id}", (string id, PcActions actions) => ToResult(actions.Run(id)));
-api.MapPost("/notepad/text", (NotepadText request) => ToResult(NotepadInput.Insert(request.Text)));
-api.MapPost("/input", (DesktopInputRequest input) => ToResult(DesktopInput.Apply(input)));
+MapRemoteControls(api, desktop: false);
 api.MapPost("/link/open", (SharedLink link) => ToResult(SharedLinks.Open(link.Address)));
-api.MapPost("/routines/{id:guid}/run", async (Guid id, RoutineStore routines) => ToResult(await routines.RunAsync(id)));
-api.MapPost("/restart", async (RestartRequest request, PcActions actions) =>
-    request.Confirm ? ToResult(await actions.RestartAsync()) : ToResult("Confirm restart first."));
-api.MapPost("/power/lock", (RestartRequest request) => request.Confirm ? ToResult(PowerControl.Lock()) : ToResult("Confirm lock first."));
-api.MapPost("/power/display-off", (RestartRequest request, RemoteSettings settings) =>
-    !settings.Read().Preferences.ConfirmDisplayOff || request.Confirm ? ToResult(PowerControl.DisplayOff()) : ToResult("Confirm switching off the PC displays first."));
-api.MapPost("/power/display-on", () => ToResult(PowerControl.DisplayOn()));
-api.MapPost("/power/sleep", async (RestartRequest request) => request.Confirm
-    ? ToResult(await Task.Run(PowerControl.Sleep)) : ToResult("Confirm sleep first."));
 
 api.MapGet("/chat", (HttpContext context, ChatStore chats) =>
 {
@@ -323,6 +259,7 @@ api.MapGet("/chat/photo/{id:guid}", (HttpContext context, Guid id, bool? downloa
     photos.Download(DeviceId(context), id, download == true));
 
 var portal = app.MapGroup("/api/portal");
+MapRemoteControls(portal.MapGroup("/remote"), desktop: true);
 portal.MapPost("/power/display-on", () => ToResult(PowerControl.DisplayOn()));
 portal.MapGet("/status", (ChatStore chats, MachineStatus machine, RoutineStore routines, PcActions pc) => Results.Ok(new
 {
@@ -402,6 +339,87 @@ catch (Exception error) when (error is IOException or InvalidOperationException 
 if (openDashboard) OpenDashboard(dashboard);
 await app.WaitForShutdownAsync();
 
+static void MapRemoteControls(RouteGroupBuilder routes, bool desktop)
+{
+    routes.MapGet("/status", async (HttpContext context, string? player, ChatStore chats, MediaControl media, VolumeControl volume,
+        PcActions actions, RoutineStore routines, RemoteSettings settings, DisplayState display, ILogger<Program> logger) =>
+    {
+        var latestPcMessage = desktop ? null : ObserveDevice(context, chats);
+        var mediaState = new MediaOverview(null, [], null);
+        string? mediaError = null;
+        try { mediaState = await media.GetStateAsync(player); }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Could not read the active Windows media session");
+            mediaError = "Windows media controls are unavailable.";
+        }
+
+        var (commands, commandError) = actions.ReadCommands();
+        return Results.Ok(new
+        {
+            mediaState.Playback, mediaState.Players, mediaState.Selected, mediaError, commandError,
+            volume = volume.GetState(), microphoneMuted = volume.MicrophoneMuted(), latestPcMessage, canSleep = PowerControl.CanSleep(),
+            displayState = display.Read(),
+            preferences = settings.Read().Preferences,
+            routines = routines.List().Select(routine => new { routine.Id, routine.Label }),
+            commands = commands.Select(command => new { command.Id, command.Label, command.OpensNotepad })
+        });
+    });
+
+    routes.MapPost("/media/{action}", (string action, string? player, MediaControl media, RemoteSettings settings, ILogger<Program> logger) =>
+        ApplyMedia(action, player, null, media, logger, settings.Read().Preferences.SeekSeconds));
+    routes.MapPost("/media/seek", (string? player, MediaSeek seek, MediaControl media, ILogger<Program> logger) =>
+        ApplyMedia("seek", player, seek.Position, media, logger, trackKey: seek.TrackKey));
+    routes.MapGet("/media/artwork/{key}", async (string key, string? player, MediaControl media, HttpContext context, ILogger<Program> logger) =>
+    {
+        if (key.Length != 64 || !key.All(Uri.IsHexDigit)) return Results.NotFound();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            return await media.GetArtworkAsync(player, key, timeout.Token) is { } image
+                ? Results.File(image.Bytes, image.ContentType) : Results.NotFound();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException or System.Runtime.InteropServices.COMException)
+        {
+            logger.LogDebug(error, "Could not read the current media artwork");
+            return Results.NotFound();
+        }
+    });
+
+    routes.MapPost("/volume/level", (VolumeLevel request, VolumeControl volume) => request.Level is >= 0 and <= 100
+        ? ToResult(volume.Apply("set", request.Level)) : Results.BadRequest(new { message = "Choose a volume from 0 to 100." }));
+    routes.MapPost("/volume/{action}", (string action, VolumeControl volume, RemoteSettings settings) =>
+        ToResult(volume.Apply(action, stepPercent: settings.Read().Preferences.VolumeStep)));
+    if (desktop) return;
+
+    routes.MapPost("/microphone/mute", (MicrophoneMute request, VolumeControl volume) => request.Muted is { } muted
+        ? ToResult(volume.SetMicrophoneMuted(muted)) : Results.BadRequest(new { message = "Choose mute or unmute." }));
+    routes.MapPost("/commands/{id}", (string id, PcActions actions) => ToResult(actions.Run(id)));
+    routes.MapPost("/notepad/text", (NotepadText request) => ToResult(NotepadInput.Insert(request.Text)));
+    routes.MapPost("/input", (DesktopInputRequest input) => ToResult(DesktopInput.Apply(input)));
+    routes.MapPost("/routines/{id:guid}/run", async (Guid id, RoutineStore routines) => ToResult(await routines.RunAsync(id)));
+    routes.MapPost("/restart", async (RestartRequest request, PcActions actions) =>
+        request.Confirm ? ToResult(await actions.RestartAsync()) : ToResult("Confirm restart first."));
+    routes.MapPost("/power/lock", (RestartRequest request) => request.Confirm ? ToResult(PowerControl.Lock()) : ToResult("Confirm lock first."));
+    routes.MapPost("/power/display-off", (RestartRequest request, RemoteSettings settings) =>
+        !settings.Read().Preferences.ConfirmDisplayOff || request.Confirm ? ToResult(PowerControl.DisplayOff()) : ToResult("Confirm switching off the PC displays first."));
+    routes.MapPost("/power/display-on", () => ToResult(PowerControl.DisplayOn()));
+    routes.MapPost("/power/sleep", async (RestartRequest request) => request.Confirm
+        ? ToResult(await Task.Run(PowerControl.Sleep)) : ToResult("Confirm sleep first."));
+}
+
+static async Task<IResult> ApplyMedia(string action, string? player, double? position, MediaControl media, ILogger<Program> logger,
+    int skipSeconds = 10, string? trackKey = null)
+{
+    try { return ToResult(await media.ApplyAsync(action, player, position, skipSeconds, trackKey)); }
+    catch (Exception error)
+    {
+        logger.LogWarning(error, "Windows could not complete {Action}", action);
+        return ToResult("Windows could not complete that media action.");
+    }
+}
+
 static void OpenDashboard(string address)
 {
     try { using var browser = Process.Start(new ProcessStartInfo(address) { UseShellExecute = true }); }
@@ -432,3 +450,5 @@ record NotepadText(string? Text);
 record MicrophoneMute(bool? Muted);
 record RestartRequest(bool Confirm);
 record DeviceName(string? Name);
+
+sealed record VolumeLevel(int? Level);

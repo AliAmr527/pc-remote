@@ -7,7 +7,7 @@ const reload = el('reload-settings');
 const fields = form.elements;
 const path = pcView ? 'portal/settings' : 'settings';
 const defaults = {
-  theme: 'undercity', motion: 'system', density: 'comfortable', textSize: 'standard',
+  theme: 'studio', motion: 'system', density: 'comfortable', textSize: 'standard',
   volumeStep: 5, seekSeconds: 10, pointerSpeed: 100, startView: 'controls',
   confirmDisplayOff: false, showTimeline: true, showRoutines: true
 };
@@ -55,7 +55,7 @@ async function load() {
   } catch (error) {
     connection(false, error);
     el('settings-access').hidden = false;
-    status(el('settings-access'), error.status === 401 ? 'Pair this device in Controls to change settings.' : errorText(error), true);
+    status(el('settings-access'), error.status === 401 ? 'Pair this device from Home to change settings.' : errorText(error), true);
   }
 }
 

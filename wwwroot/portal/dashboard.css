@@ -2,7 +2,7 @@
 .dashboard-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem; margin-bottom: 1.2rem; }
 .dashboard-header h1 { font-size: clamp(1.7rem, 5vw, 2.75rem); }
 #computer { margin-top: .4rem; padding-inline-start: 2.6rem; color: #504966; font-size: .9rem; }
-#server-status { padding: .45rem .7rem; border: 1px solid #c3b9d3; border-radius: 99px; }
+.dashboard-header .connection { padding: .45rem .7rem; border: 1px solid #c3b9d3; border-radius: 99px; }
 .dashboard-nav { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0 0 1.15rem; }
 .dashboard-nav a { color: #463481; font-weight: 650; font-size: .85rem; }
 .dashboard-layout {

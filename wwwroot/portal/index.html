@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/portal/dashboard.css">
   <link rel="stylesheet" href="/themes.css">
   <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/design.css">
   <script src="/nav.js" defer></script>
   <script src="/chat.js" defer></script>
   <script src="/capture.js" defer></script>
@@ -23,8 +24,7 @@
     <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
     <header class="dashboard-header">
       <div>
-        <h1 class="app-title"><span class="app-mark" aria-hidden="true"><i></i><i></i><i></i></span>PC Remote Dashboard</h1>
-        <p id="computer"></p>
+        <h1>Routines and Wake-on-LAN</h1>
       </div>
       <span id="server-status" class="connection" role="status">Connecting</span>
     </header>
@@ -36,16 +36,6 @@
 
     <div class="dashboard-layout">
       <aside class="device-rail">
-        <section class="lan" aria-labelledby="network-heading">
-          <h2 id="network-heading">Connect your iPhone</h2>
-          <p class="pairing-help">Open a link below in Safari on your home Wi-Fi, then enter the pairing code.</p>
-          <ul id="addresses"></ul>
-          <div class="dashboard-pairing-code">
-            <div><span id="pair-code-label">Pairing code</span><code id="pair-code" aria-labelledby="pair-code-label">—</code></div>
-            <button id="copy-pair-code" type="button" disabled>Copy code</button>
-          </div>
-          <p id="pair-copy-status" class="inline-status" role="status"></p>
-        </section>
         <section aria-labelledby="devices-heading">
           <div class="rail-heading"><h2 id="devices-heading">Paired devices</h2><span id="online-count"></span></div>
           <p id="no-devices">Open PC Remote on your phone to see it here.</p>

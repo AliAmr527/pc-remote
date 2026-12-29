@@ -46,10 +46,10 @@ sealed class RemoteSettings(Func<PersonalIndex> database, ILogger<RemoteSettings
 sealed record RemotePreferences(string Theme, string Motion, string Density, string TextSize, int VolumeStep,
     int SeekSeconds, int PointerSpeed, string StartView, bool ConfirmDisplayOff, bool ShowTimeline, bool ShowRoutines)
 {
-    public static RemotePreferences Default { get; } = new("undercity", "system", "comfortable", "standard", 5, 10, 100,
+    public static RemotePreferences Default { get; } = new("studio", "system", "comfortable", "standard", 5, 10, 100,
         "controls", false, true, true);
 
-    public bool IsValid() => Theme is "undercity" or "candy-skies" && Motion is "system" or "reduced" &&
+    public bool IsValid() => Theme is "studio" or "undercity" or "candy-skies" or "berk" && Motion is "system" or "reduced" &&
         Density is "comfortable" or "compact" && TextSize is "standard" or "large" &&
         VolumeStep is >= 1 and <= 20 && SeekSeconds is >= 5 and <= 120 && PointerSpeed is >= 50 and <= 230 &&
         StartView is "controls" or "keyboard" or "chat";

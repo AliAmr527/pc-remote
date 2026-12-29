@@ -10,8 +10,7 @@ let busy = false;
 function show(state) {
   pairing.hidden = state !== 'pairing';
   controls.hidden = state !== 'connected';
-  connection.dataset.state = state;
-  connection.textContent = state === 'connected' ? 'Connected' : state === 'pairing' ? 'Guest code needed' : 'PC offline';
+  setAppConnection(connection, state);
 }
 
 async function refreshGuest() {

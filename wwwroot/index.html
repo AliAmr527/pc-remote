@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/themes.css">
   <link rel="stylesheet" href="/shell.css">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/design.css">
   <script src="/nav.js" defer></script>
   <script src="/chat.js" defer></script>
   <script src="/capture.js" defer></script>
@@ -26,7 +27,7 @@
   <main>
     <nav id="app-nav" class="app-nav" aria-label="PC Remote"></nav>
     <header class="top">
-      <h1 class="app-title"><span class="app-mark" aria-hidden="true"><i></i><i></i><i></i></span>PC Remote</h1>
+      <h1 id="view-title" tabindex="-1">Home</h1>
       <div class="top-actions">
         <span id="connection" class="connection" role="status">Connecting</span>
       </div>
@@ -34,7 +35,7 @@
 
     <section id="pairing" class="pairing" hidden>
       <h2>Pair this device</h2>
-      <p>Enter the eight-digit code shown in the PC Remote Dashboard on your Windows PC.</p>
+      <p>Enter the eight-digit code shown in the PC Remote dashboard.</p>
       <form id="pair-form">
         <label for="code">Pairing code</label>
         <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required>
@@ -46,11 +47,6 @@
     <p id="notice" role="status" aria-live="polite"></p>
     <div id="remote" hidden>
       <div id="controls-panel">
-      <section class="home-pins" aria-labelledby="pins-heading">
-        <div class="pins-heading"><h2 id="pins-heading">Pinned</h2><button id="edit-pins" type="button" aria-haspopup="dialog">Customize</button></div>
-        <div id="pin-list" class="pin-list"></div>
-        <p id="pins-empty" hidden>Pin controls, commands, or routines for quick access.</p>
-      </section>
       <section class="deck" aria-label="Playback controls">
         <label class="player-choice" for="player">Media player<select id="player"><option value="">Automatic</option></select></label>
         <div class="screen">
@@ -61,8 +57,8 @@
           <div class="now-playing">
             <div id="track-art" class="record-art" aria-hidden="true"></div>
             <div class="track-info">
-              <h2 id="track">Nothing playing</h2>
-              <p id="artist">Start playback on your PC.</p>
+              <h2 id="track" dir="auto">Nothing playing</h2>
+              <p id="artist" dir="auto">Start playback on your PC.</p>
               <p id="track-album" hidden></p>
               <p id="active-player" hidden></p>
             </div>
@@ -73,28 +69,87 @@
             <div class="seek-times"><span id="elapsed-time"></span><span id="remaining-time"></span></div>
           </div>
         </div>
-        <div class="transport">
-          <button data-action="previous" disabled><span class="app-icon" aria-hidden="true"></span>Previous</button>
-          <button id="play-toggle" class="primary" data-action="play" disabled><span class="app-icon" aria-hidden="true"></span>Play</button>
-          <button data-action="next" disabled><span class="app-icon" aria-hidden="true"></span>Next</button>
-        </div>
-        <div class="transport secondary">
+        <div class="transport review-transport" aria-label="Playback">
           <button data-action="rewind" aria-label="Skip back 10 seconds" disabled>−10s</button>
-          <button data-action="stop" disabled><span class="app-icon" aria-hidden="true"></span>Stop</button>
+          <button data-action="previous" aria-label="Previous track" title="Previous track" disabled><span class="app-icon" aria-hidden="true"></span></button>
+          <button id="play-toggle" class="primary" data-action="play" aria-label="Play" title="Play" disabled><span class="app-icon" aria-hidden="true"></span><span class="sr-only">Play</span></button>
+          <button data-action="next" aria-label="Next track" title="Next track" disabled><span class="app-icon" aria-hidden="true"></span></button>
           <button data-action="forward" aria-label="Skip forward 10 seconds" disabled>+10s</button>
         </div>
         <p id="media-note" class="media-note" hidden>Dimmed controls are unavailable in this player.</p>
         <div class="volume" role="group" aria-labelledby="volume-heading">
           <div class="volume-heading"><h3 id="volume-heading">PC volume</h3><span id="volume-status" role="status">Unavailable</span></div>
-          <meter id="volume-meter" min="0" max="100" value="0" aria-label="PC volume level" hidden></meter>
-          <div class="transport secondary">
-            <button type="button" data-volume="down" aria-label="Volume down" disabled>−</button>
-            <button type="button" data-volume="mute" disabled>Mute</button>
-            <button type="button" data-volume="up" aria-label="Volume up" disabled>+</button>
+          <input id="volume-level" type="range" min="0" max="100" step="1" value="0" aria-label="PC volume level" disabled>
+          <div class="volume-actions">
+            <div class="transport secondary" role="group" aria-label="Volume buttons">
+              <button type="button" data-volume="down" aria-label="Volume down" disabled>−</button>
+              <button type="button" data-volume="mute" disabled>Mute</button>
+              <button type="button" data-volume="up" aria-label="Volume up" disabled>+</button>
+            </div>
+            <button type="button" data-action="stop" disabled><span class="app-icon" aria-hidden="true"></span>Stop</button>
           </div>
         </div>
       </section>
 
+        <aside class="home-aside">
+          <section class="review-connection" id="local-connection" aria-labelledby="network-heading" hidden>
+            <h2 id="network-heading">Connect your iPhone</h2>
+            <p class="pairing-help">Open a link below in Safari on your home Wi-Fi, then enter the pairing code.</p>
+            <ul id="addresses"></ul>
+            <div class="dashboard-pairing-code">
+              <div><span id="pair-code-label">Pairing code</span><code id="pair-code" aria-labelledby="pair-code-label">—</code></div>
+              <button id="copy-pair-code" type="button" disabled>Copy code</button>
+            </div>
+            <p id="pair-copy-status" class="inline-status" role="status"></p>
+            <p id="local-device-summary"></p>
+            <a class="manage-devices" href="/portal/?view=chat">Manage paired devices</a>
+          </section>
+          <section class="review-quick">
+            <h2>Quick access</h2>
+            <a class="quick-row" href="/?view=keyboard" data-shortcut="keyboard"><span class="app-icon" aria-hidden="true"></span><span><strong>Trackpad</strong><small>Mouse and keyboard</small></span><span aria-hidden="true">›</span></a>
+            <a class="quick-row" href="/?view=chat" data-shortcut="chat"><span class="app-icon" aria-hidden="true"></span><span><strong>Chat</strong><small>Send text or files</small></span><span aria-hidden="true">›</span></a>
+            <a class="quick-row" href="/tools/?from=pc" data-pc-only hidden><span class="app-icon" aria-hidden="true"></span><span><strong>Desktop tools</strong><small>Windows, audio, and tools</small></span><span aria-hidden="true">›</span></a>
+            <a class="quick-row" href="/portal/?view=manage" data-pc-only hidden><span class="app-icon" aria-hidden="true"></span><span><strong>Routines and Wake-on-LAN</strong><small>Automation and network wake</small></span><span aria-hidden="true">›</span></a>
+            <details class="review-pins">
+              <summary>Pinned shortcuts</summary>
+              <section class="home-pins" aria-label="Pinned shortcuts">
+                <div class="pins-heading"><button id="edit-pins" type="button" aria-haspopup="dialog">Customize</button></div>
+                <div id="pin-list" class="pin-list"></div>
+                <p id="pins-empty" hidden>Pin controls, commands, or routines for quick access.</p>
+              </section>
+            </details>
+          </section>
+        </aside>
+      </div>
+      <div id="controls-view" hidden>
+      <section id="keyboard-panel" class="phone-chat" aria-labelledby="keyboard-heading" hidden>
+        <h2 id="keyboard-heading">Trackpad &amp; keyboard</h2>
+        <div class="trackpad" id="trackpad" aria-label="Trackpad">
+          <p>Drag to move · Tap to click</p>
+          <p>Scroll with two fingers</p>
+        </div>
+        <div class="key-grid" id="pointer-buttons">
+          <button type="button" data-pointer="click">Left click</button>
+          <button type="button" data-pointer="right-click">Right click</button>
+          <button type="button" data-pointer="double">Double click</button>
+        </div>
+        <div class="key-grid trackpad-scroll" role="group" aria-label="Scroll controls">
+          <button type="button" data-scroll="120">Scroll up</button>
+          <button type="button" data-scroll="-120">Scroll down</button>
+        </div>
+        <form id="keyboard-form" class="chat-compose">
+          <label for="remote-keys-text" class="sr-only">Text for the active PC window</label>
+          <textarea id="remote-keys-text" rows="2" maxlength="600" placeholder="Type into the active PC window" required></textarea>
+          <button class="primary" type="submit">Type on PC</button>
+        </form>
+        <div class="key-grid" id="special-keys">
+          <button type="button" data-key="tab">Tab</button><button type="button" data-key="escape">Esc</button>
+          <button type="button" data-key="backspace">Backspace</button><button type="button" data-key="enter">Enter</button>
+          <button type="button" data-key="left" aria-label="Left arrow">←</button><button type="button" data-key="up" aria-label="Up arrow">↑</button>
+          <button type="button" data-key="down" aria-label="Down arrow">↓</button><button type="button" data-key="right" aria-label="Right arrow">→</button>
+        </div>
+        <p id="keyboard-note" class="chat-feedback" role="status"></p>
+      </section>
       <div class="control-sidebar">
       <section class="commands" aria-labelledby="commands-heading">
         <h2 id="commands-heading">Commands</h2>
@@ -126,38 +181,11 @@
         </div>
       </section>
       </div>
+        <a id="desktop-tools-link" class="desktop-tools-link" href="/tools/">Open Desktop tools</a>
       </div>
-      <section id="keyboard-panel" class="phone-chat" aria-labelledby="keyboard-heading" hidden>
-        <h2 id="keyboard-heading">Keyboard &amp; Trackpad</h2>
-        <div class="trackpad" id="trackpad" aria-label="Trackpad">
-          <p>Drag to move · Tap to click</p>
-          <p>Scroll with two fingers</p>
-        </div>
-        <div class="key-grid" id="pointer-buttons">
-          <button type="button" data-pointer="click">Left click</button>
-          <button type="button" data-pointer="right-click">Right click</button>
-          <button type="button" data-pointer="double">Double click</button>
-        </div>
-        <div class="key-grid trackpad-scroll" role="group" aria-label="Scroll controls">
-          <button type="button" data-scroll="120">Scroll up</button>
-          <button type="button" data-scroll="-120">Scroll down</button>
-        </div>
-        <form id="keyboard-form" class="chat-compose">
-          <label for="remote-keys-text" class="sr-only">Text for the active PC window</label>
-          <textarea id="remote-keys-text" rows="2" maxlength="600" placeholder="Type into the active PC window" required></textarea>
-          <button class="primary" type="submit">Type on PC</button>
-        </form>
-        <div class="key-grid" id="special-keys">
-          <button type="button" data-key="tab">Tab</button><button type="button" data-key="escape">Esc</button>
-          <button type="button" data-key="backspace">Backspace</button><button type="button" data-key="enter">Enter</button>
-          <button type="button" data-key="left" aria-label="Left arrow">←</button><button type="button" data-key="up" aria-label="Up arrow">↑</button>
-          <button type="button" data-key="down" aria-label="Down arrow">↓</button><button type="button" data-key="right" aria-label="Right arrow">→</button>
-        </div>
-        <p id="keyboard-note" class="chat-feedback" role="status"></p>
-      </section>
       <section id="chat-panel" class="phone-chat" aria-labelledby="chat-heading" hidden>
         <div class="chat-history-actions">
-          <h2 id="chat-heading" tabindex="-1">Chat with PC</h2>
+          <h2 id="chat-heading" tabindex="-1">Messages</h2>
           <button class="chat-clear danger-text" type="button" disabled>Clear chat</button>
         </div>
         <p class="chat-empty" hidden>No messages yet.</p>

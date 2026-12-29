@@ -18,9 +18,7 @@ function status(target, message = '', error = false) {
 }
 
 function connection(ok, error) {
-  const indicator = el('extra-connection');
-  indicator.dataset.state = ok ? 'connected' : 'offline';
-  indicator.textContent = ok ? 'Connected' : error?.status === 401 ? 'Pairing needed' : 'PC offline';
+  setAppConnection(el('extra-connection'), ok ? 'connected' : error?.status === 401 ? 'pairing' : 'offline');
 }
 
 function errorText(error) { return error?.status ? error.message : 'Could not connect to PC Remote.'; }

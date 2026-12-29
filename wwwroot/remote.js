@@ -1,5 +1,7 @@
 'use strict';
 
+const remotePrefix = pcView ? 'portal/remote/' : '';
+const remoteApi = (path, body) => api(remotePrefix + path, body);
 const byId = (id) => document.getElementById(id);
 const pairing = byId('pairing');
 const remote = byId('remote');
@@ -9,7 +11,9 @@ const transport = [...document.querySelectorAll('[data-action]')];
 const volumeButtons = [...document.querySelectorAll('[data-volume]')];
 const mute = document.querySelector('[data-volume="mute"]');
 const volumeStatus = byId('volume-status');
-const volumeMeter = byId('volume-meter');
+const volumeLevel = byId('volume-level');
+let volumeDragging = false;
+let currentVolume = 0;
 const play = byId('play-toggle');
 const commandList = byId('command-list');
 const screenOff = byId('screen-off');
@@ -38,13 +42,16 @@ const controlsButton = byId('show-controls');
 const keyboardPanel = byId('keyboard-panel');
 const keyboardButton = byId('show-keyboard');
 let pointerSpeed = 100;
-const keyboardReady = setupKeyboard(keyboardPanel, () => pointerSpeed);
+const keyboardReady = setupKeyboard(keyboardPanel, () => pointerSpeed, remoteApi);
 const unread = byId('chat-unread');
-const views = new Map([['controls', controlsButton], ['keyboard', keyboardButton], ['chat', chatButton]]);
+const views = new Map([['controls', controlsButton], ['keyboard', keyboardButton], ['chat', pcView ? null : chatButton]]);
 let defaultView = 'controls';
+if (pcView && appQuery.has('view')) history.replaceState(null, '', appHref('/'));
+
 function requestedView() {
+  if (pcView) return 'controls';
   const view = new URLSearchParams(location.search).get('view');
-  return views.has(view) ? view : defaultView;
+  return views.get(view) ? view : defaultView;
 }
 const skipButtons = transport.filter(button => ['rewind', 'forward'].includes(button.dataset.action));
 const routinesPanel = byId('routines-panel');
@@ -91,10 +98,7 @@ function setConnection(state) {
       try { localStorage.setItem('pc-remote-last-seen', String(lastSeen)); } catch {}
     }
   }
-  if (connection.dataset.state !== state) {
-    connection.dataset.state = state;
-    connection.textContent = { connected: 'Connected', offline: 'PC offline', pairing: 'Pairing needed' }[state];
-  }
+  setAppConnection(connection, state);
   chat.setReady(connected);
   keyboardReady(connected && !keyboardPanel.hidden);
   updateButtons();
@@ -104,6 +108,7 @@ function updateButtons() {
   for (const button of transport) {
     button.disabled = !connected || !available.includes(button.dataset.action);
   }
+  volumeLevel.disabled = !connected || !audioAvailable;
   for (const button of volumeButtons) button.disabled = !connected || !audioAvailable;
   for (const button of commandList.children) button.disabled = !connected;
   screenOff.disabled = screenOn.disabled = !connected;
@@ -140,7 +145,7 @@ function render({ playback, mediaError, commandError, commands, volume, players,
   }
   if (!startResolved) {
     startResolved = true;
-    defaultView = views.has(preferences?.startView) ? preferences.startView : 'controls';
+    defaultView = !pcView && views.get(preferences?.startView) ? preferences.startView : 'controls';
     showView(requestedView());
   }
   canSleep = sleepAllowed;
@@ -157,10 +162,12 @@ function render({ playback, mediaError, commandError, commands, volume, players,
     playerSignature = signatureOfPlayers;
     playerSelect.replaceChildren(new Option('Automatic', ''), ...players.map(player => new Option(player.label, player.id)));
   }
+  playerSelect.closest('label').hidden = players.length < 2 && !currentPlayer;
   if (playerSelect.value !== currentPlayer) playerSelect.value = currentPlayer;
   const playing = playback?.status === 'Playing';
   if (playbackScreen.dataset.playing !== String(playing)) playbackScreen.dataset.playing = String(playing);
-  const source = playback?.playerLabel || playback?.source.replace(/\.exe$/i, '');
+  const sourceLabel = playback?.playerLabel || playback?.source?.replace(/\.exe$/i, '');
+  const source = sourceLabel && !/^[\da-f]{12,}$/i.test(sourceLabel) ? sourceLabel : '';
   const activeTitle = playback?.title || source || 'Untitled media';
   setText(byId('track'), playback ? activeTitle : 'Nothing playing');
   setText(byId('artist'), playback
@@ -177,17 +184,19 @@ function render({ playback, mediaError, commandError, commands, volume, players,
   const action = playing ? 'pause' : 'play';
   if (play.dataset.action !== action) {
     play.dataset.action = action;
-    play.lastChild.textContent = playing ? 'Pause' : 'Play';
+    const label = playing ? 'Pause' : 'Play';
+    play.lastElementChild.textContent = label;
+    play.setAttribute('aria-label', label);
+    play.title = label;
   }
   available = playback?.actions || [];
   renderProgress(playback?.progress);
   byId('media-note').hidden = !playback || transport.every(button => available.includes(button.dataset.action));
 
   audioAvailable = Boolean(volume);
-  volumeMeter.hidden = !volume;
   if (volume) {
-    if (volumeMeter.value !== volume.level) volumeMeter.value = volume.level;
-    if (volumeMeter.dataset.muted !== String(volume.muted)) volumeMeter.dataset.muted = String(volume.muted);
+    currentVolume = volume.level;
+    if (!volumeDragging && volumeLevel.valueAsNumber !== currentVolume) volumeLevel.value = currentVolume;
   }
   const volumeLabel = volume ? `${volume.level}%${volume.muted ? ' · Muted' : ''}` : 'Unavailable';
   if (volumeStatus.textContent !== volumeLabel) volumeStatus.textContent = volumeLabel;
@@ -272,7 +281,7 @@ function showTime(progress, position) {
 
 function renderArtwork(playback) {
   const path = playback?.hasArtwork && /^[a-f0-9]{64}$/i.test(playback.trackKey)
-    ? `/api/media/artwork/${playback.trackKey}${playerQuery()}` : '';
+    ? `/api/${remotePrefix}media/artwork/${playback.trackKey}${playerQuery()}` : '';
   if (artworkPath === path) return;
   artworkPath = path;
   trackArt.replaceChildren();
@@ -361,7 +370,7 @@ async function readStatus() {
     let status;
     do {
       requestedPlayer = currentPlayer;
-      status = await api(`status${playerQuery(requestedPlayer)}`);
+      status = await remoteApi(`status${playerQuery(requestedPlayer)}`);
     } while (requestedPlayer !== currentPlayer);
     if (sending) return;
     render(status);
@@ -373,10 +382,10 @@ async function readStatus() {
       lastRead = status.latestPcMessage;
       try { localStorage.setItem('pc-remote-last-read', lastRead); } catch {}
     }
-    unread.hidden = !status.latestPcMessage || status.latestPcMessage === lastRead;
+    if (unread) unread.hidden = !status.latestPcMessage || status.latestPcMessage === lastRead;
   } catch (error) {
     if (sending) return;
-    if (error.status === 401) {
+    if (!pcView && error.status === 401) {
       showPairing();
     } else {
       setConnection('offline');
@@ -388,22 +397,116 @@ async function readStatus() {
 
 function showView(view) {
   byId('controls-panel').hidden = view !== 'controls';
+  byId('view-title').textContent = ({ controls: 'Home', keyboard: 'Controls', chat: 'Chat' })[view];
+  byId('controls-view').hidden = view !== 'keyboard';
   chatPanel.hidden = view !== 'chat';
   keyboardPanel.hidden = view !== 'keyboard';
   appNav.select(view);
   keyboardReady(connected && view === 'keyboard');
   if (view === 'chat') refresh();
 }
+function followLocalView(event, view, link) {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (location.href !== link.href) history.pushState(null, '', link.href);
+  showView(view);
+  if (event.detail === 0) byId('view-title').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
 for (const [view, link] of views) {
-  link.addEventListener('click', event => {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (location.href !== link.href) history.pushState(null, '', link.href);
-    showView(view);
-    window.scrollTo(0, 0);
-  });
+  link?.addEventListener('click', event => followLocalView(event, view, link));
 }
 window.addEventListener('popstate', () => showView(requestedView()));
+
+for (const shortcut of document.querySelectorAll('[data-shortcut]')) {
+  const view = shortcut.dataset.shortcut;
+  const link = view === 'chat' ? chatButton : keyboardButton;
+  shortcut.hidden = !link;
+  if (!link) continue;
+  shortcut.href = link.href;
+  if (views.get(view) === link) {
+    shortcut.addEventListener('click', event => followLocalView(event, view, link));
+  }
+}
+byId('desktop-tools-link').href = appHref('/tools/');
+if (pcView) {
+  for (const shortcut of document.querySelectorAll('[data-pc-only]')) shortcut.hidden = false;
+  document.querySelector('.review-pins').hidden = true;
+  const pairingPanel = byId('local-connection');
+  const pairCode = byId('pair-code');
+  const copyPairCode = byId('copy-pair-code');
+  const copyStatus = byId('pair-copy-status');
+  let addressSignature;
+  let updatingConnection = false;
+  async function copyPairingDetail(value, label) {
+    copyStatus.textContent = await copyChatText(value) ? `${label} copied.` : `Select and copy the ${label.toLowerCase()}.`;
+  }
+
+  copyPairCode.addEventListener('click', () => copyPairingDetail(pairCode.textContent, 'Pairing code'));
+
+  function renderPairing(addresses, code) {
+    const nextAddressSignature = JSON.stringify(addresses);
+    if (addressSignature !== nextAddressSignature) {
+      addressSignature = nextAddressSignature;
+      const rows = addresses ? addresses.map(address => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = address;
+        link.textContent = address;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.textContent = 'Copy';
+        copy.setAttribute('aria-label', `Copy iPhone link ${address}`);
+        copy.addEventListener('click', () => copyPairingDetail(address, 'iPhone link'));
+        item.append(link, copy);
+        return item;
+      }) : [];
+      if (!rows.length) {
+        const empty = document.createElement('li');
+        empty.textContent = addresses ? 'No home network address yet.' : 'PC Remote is offline.';
+        rows.push(empty);
+      }
+      byId('addresses').replaceChildren(...rows);
+    }
+    if (pairCode.textContent !== (code || '—')) {
+      pairCode.textContent = code || '—';
+      copyStatus.textContent = '';
+    }
+    copyPairCode.disabled = !code;
+  }
+
+  pairingPanel.hidden = false;
+  const updateConnection = async () => {
+    if (document.hidden || updatingConnection) return;
+    updatingConnection = true;
+    try {
+      const status = await api('portal/status');
+      const count = status.devices.length;
+      setText(byId('local-device-summary'), count === 1 ? '1 paired device' : `${count} paired devices`);
+      renderPairing(status.addresses, status.pairingCode);
+    } catch {
+      setText(byId('local-device-summary'), 'Paired device count unavailable.');
+      renderPairing(null, null);
+    } finally {
+      updatingConnection = false;
+    }
+  };
+  setInterval(updateConnection, 5000);
+  updateConnection();
+}
+
+volumeLevel.addEventListener('pointerdown', () => { volumeDragging = true; });
+for (const event of ['pointerup', 'pointercancel', 'blur']) {
+  volumeLevel.addEventListener(event, () => { volumeDragging = false; });
+}
+volumeLevel.addEventListener('change', async () => {
+  volumeDragging = false;
+  const requested = volumeLevel.valueAsNumber;
+  if (!await send('volume/level', { level: requested })) volumeLevel.value = currentVolume;
+});
+
 
 async function send(path, body, done = '', feedback = notice) {
   if (sending || !connected) return false;
@@ -411,11 +514,11 @@ async function send(path, body, done = '', feedback = notice) {
   if (path.startsWith('routines/')) setText(feedback, 'Running routine…');
   let sent = false;
   try {
-    await api(path, body);
+    await remoteApi(path, body);
     sent = true;
     setText(feedback, done);
   } catch (error) {
-    if (error.status === 401) showPairing();
+    if (!pcView && error.status === 401) showPairing();
     feedback.textContent = error.status ? error.message : 'Connection lost. Check the PC before trying again.';
   } finally {
     await refreshing;
@@ -456,13 +559,13 @@ screenshotInput.addEventListener('change', async () => {
   updateButtons();
   quickCommandNote.textContent = 'Saving screenshot to the PC…';
   try {
-    await uploadPersonalFile(file);
+    await uploadPersonalFile(file, pcView ? 'portal/extra/' : 'extra/');
     const link = document.createElement('a');
-    link.href = '/personal/?view=files';
+    link.href = appHref('/personal/', { view: 'files' });
     link.textContent = 'View files';
     quickCommandNote.replaceChildren('Screenshot saved. ', link);
   } catch (error) {
-    if (error.status === 401) showPairing();
+    if (!pcView && error.status === 401) showPairing();
     quickCommandNote.textContent = error.message || 'Could not save the screenshot.';
   } finally { uploadingScreenshot = false; updateButtons(); }
 });
@@ -539,4 +642,5 @@ powerConfirmation.addEventListener('close', () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(tickProgress, 250);
 setInterval(() => { if (!document.hidden && !sending) refresh(); }, 2200);
+showView(requestedView());
 refresh();

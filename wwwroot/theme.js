@@ -3,13 +3,13 @@
 window.pcRemoteTheme = (() => {
   const key = 'pc-remote-appearance';
   const root = document.documentElement;
-  let saved = { theme: 'undercity', motion: 'system', density: 'comfortable', textSize: 'standard' };
+  let saved = { theme: 'studio', motion: 'system', density: 'comfortable', textSize: 'standard' };
   let preview = null;
   let inFlight = false;
 
   function normalized(input) {
     return {
-      theme: input?.theme === 'candy-skies' ? 'candy-skies' : 'undercity',
+      theme: ['studio', 'undercity', 'candy-skies', 'berk'].includes(input?.theme) ? input.theme : 'studio',
       motion: input?.motion === 'reduced' ? 'reduced' : 'system',
       density: input?.density === 'compact' ? 'compact' : 'comfortable',
       textSize: input?.textSize === 'large' ? 'large' : 'standard'
@@ -21,7 +21,7 @@ window.pcRemoteTheme = (() => {
       if (root.dataset[name] !== value) root.dataset[name] = value;
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    const color = (preview || saved).theme === 'candy-skies' ? '#bfeafb' : '#0f2028';
+    const color = ({ studio: '#f6f5f1', undercity: '#151d20', 'candy-skies': '#fff7ef', berk: '#191f2a' })[(preview || saved).theme];
     if (meta && meta.content !== color) meta.content = color;
   }
 

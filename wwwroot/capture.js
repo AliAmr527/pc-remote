@@ -9,9 +9,11 @@
   open.className = 'capture-entry';
   open.textContent = 'Quick capture';
   open.setAttribute('aria-haspopup', 'dialog');
+  open.setAttribute('aria-controls', 'quick-capture');
   (header.querySelector('.top-actions') || header).append(open);
 
   const dialog = document.createElement('dialog');
+  dialog.id = 'quick-capture';
   dialog.className = 'handoff-dialog';
   dialog.setAttribute('aria-labelledby', 'capture-heading');
   dialog.innerHTML = `<h2 id="capture-heading">Quick capture</h2>
@@ -38,7 +40,7 @@
 
   open.addEventListener('click', () => {
     dialog.showModal();
-    body.focus();
+    if (matchMedia('(pointer: fine)').matches) body.focus();
   });
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
@@ -72,7 +74,7 @@
       form.reset();
       attachment = undefined;
       const link = document.createElement('a');
-      link.href = `/personal/?note=${encodeURIComponent(saved.id)}${pcView ? '&from=pc' : ''}`;
+      link.href = appHref('/personal/', { note: saved.id });
       link.textContent = 'Open note';
       feedback.replaceChildren('Saved. ', link);
     } catch (error) {

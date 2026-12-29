@@ -9,12 +9,21 @@
   <link rel="stylesheet" href="/remote.css">
   <link rel="stylesheet" href="/extra.css">
   <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/shell.css">
+  <script src="/nav.js" defer></script>
   <script src="/chat.js" defer></script>
   <script src="/guest/guest.js" defer></script>
 </head>
 <body class="extra">
   <main>
-    <header class="extra-header"><h1>Guest Remote</h1><span id="guest-connection" class="connection" role="status">Connecting</span></header>
+    <header class="app-header" id="app-content">
+      <div class="app-header-copy">
+        <h1 class="app-title">Guest Remote</h1>
+      </div>
+      <div class="app-header-actions">
+        <span id="guest-connection" class="connection app-connection" role="status">Connecting…</span>
+      </div>
+    </header>
     <section id="guest-pairing" class="pairing" hidden>
       <h2>Enter a guest code</h2>
       <form id="guest-pair">

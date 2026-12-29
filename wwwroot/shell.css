@@ -150,3 +150,32 @@ html[data-theme] .remote-home #restart { border: 1px solid var(--line); }
 .handoff-dialog progress { display: block; width: 100%; margin-block: .22rem; }
 .handoff-dialog ul { padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
 #file-inbox { margin-block: .65rem; padding-block: .55rem; border-block: 1px solid var(--line); }
+
+/* Standalone guest remote header. */
+.app-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem .7rem;
+  min-block-size: 3rem;
+  margin-block-end: .9rem;
+}
+.app-header .app-title {
+  font-size: clamp(1.35rem, 4.1vw, 2.1rem);
+  line-height: 1.15;
+}
+.app-header-copy { min-width: 0; }
+.app-header-actions { display: flex; align-items: center; gap: .4rem; }
+.app-connection {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  min-inline-size: 7.3rem;
+  min-block-size: 2.25rem;
+  padding: .2rem .52rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: .78rem;
+}
+.app-connection::before { flex: 0 0 auto; margin: 0; }

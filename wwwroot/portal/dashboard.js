@@ -8,16 +8,12 @@ const connection = byId('server-status');
 const deviceSettings = byId('device-settings');
 const deviceName = byId('device-name');
 const deviceNote = byId('device-note');
-const pairCode = byId('pair-code');
-const copyPairCode = byId('copy-pair-code');
-const copyStatus = byId('pair-copy-status');
 const chat = createChat(byId('desktop-chat'), { isPc: true });
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 let devices = [];
 let selected = null;
 let refreshing = false;
 let deviceSignature;
-let addressSignature;
 let wakeSignature;
 let online = false;
 
@@ -65,48 +61,7 @@ function deviceRow(device) {
   return row;
 }
 
-async function copyPairingDetail(value, label) {
-  copyStatus.textContent = await copyChatText(value) ? `${label} copied.` : `Select and copy the ${label.toLowerCase()}.`;
-}
-
-copyPairCode.addEventListener('click', () => copyPairingDetail(pairCode.textContent, 'Pairing code'));
-
-function renderPairing(addresses, code) {
-  const nextAddressSignature = JSON.stringify(addresses);
-  if (addressSignature !== nextAddressSignature) {
-    addressSignature = nextAddressSignature;
-    const rows = addresses ? addresses.map(address => {
-      const item = document.createElement('li');
-      const link = document.createElement('a');
-      link.href = address;
-      link.textContent = address;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.textContent = 'Copy';
-      copy.setAttribute('aria-label', `Copy iPhone link ${address}`);
-      copy.addEventListener('click', () => copyPairingDetail(address, 'iPhone link'));
-      item.append(link, copy);
-      return item;
-    }) : [];
-    if (!rows.length) {
-      const empty = document.createElement('li');
-      empty.textContent = addresses ? 'No home network address yet.' : 'PC Remote is offline.';
-      rows.push(empty);
-    }
-    byId('addresses').replaceChildren(...rows);
-  }
-  if (pairCode.textContent !== (code || '—')) {
-    pairCode.textContent = code || '—';
-    copyStatus.textContent = '';
-  }
-  copyPairCode.disabled = !code;
-}
-
 function render(data) {
-  byId('computer').textContent = data.computer;
-  renderPairing(data.addresses, data.pairingCode);
 
   devices = data.devices;
   byId('cpu-usage').textContent = data.system.cpuPercent == null ? '—' : `${data.system.cpuPercent}%`;
@@ -165,16 +120,13 @@ async function refresh() {
   try {
     const data = await api('portal/status');
     online = true;
-    connection.textContent = 'Server online';
-    connection.dataset.state = 'connected';
+    setAppConnection(connection, 'connected');
     chat.setReady(true);
     render(data);
     await chat.refresh();
   } catch {
     online = false;
-    renderPairing(null, null);
-    connection.textContent = 'Server offline';
-    connection.dataset.state = 'offline';
+    setAppConnection(connection, 'offline');
     byId('online-count').textContent = '';
     byId('cpu-usage').textContent = '—';
     byId('memory-usage').textContent = '—';

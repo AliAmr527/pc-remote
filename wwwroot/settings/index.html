@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/themes.css">
   <link rel="stylesheet" href="/settings/settings.css">
   <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/design.css">
   <script src="/nav.js" defer></script>
   <script src="/chat.js" defer></script>
   <script src="/capture.js" defer></script>
@@ -29,16 +30,26 @@
     <form id="settings-form" hidden>
       <fieldset class="extra-card settings-appearance">
         <legend>Appearance</legend>
-        <div class="theme-options">
-          <label class="theme-option undercity-option">
-            <input name="theme" type="radio" value="undercity">
-            <span class="theme-sample" aria-hidden="true"><span class="sample-screen"><i></i><i></i><i></i></span><span class="sample-keys"><i></i><i></i><i></i></span></span>
-            <span class="theme-name">Undercity</span><span class="theme-detail">Arcane · Piltover &amp; Zaun</span>
+        <div class="theme-options review-themes">
+          <label class="theme-option review-theme">
+            <input name="theme" type="radio" value="studio">
+            <span class="theme-swatch theme-studio" aria-hidden="true"></span>
+            <span><strong>Studio</strong><small>Pine and warm cream</small></span>
           </label>
-          <label class="theme-option candy-option">
+          <label class="theme-option review-theme">
+            <input name="theme" type="radio" value="undercity">
+            <span class="theme-swatch theme-undercity" aria-hidden="true"></span>
+            <span><strong>Arcane</strong><small>Piltover &amp; Zaun</small></span>
+          </label>
+          <label class="theme-option review-theme">
             <input name="theme" type="radio" value="candy-skies">
-            <span class="theme-sample" aria-hidden="true"><span class="sample-screen"><i></i><i></i><i></i></span><span class="sample-keys"><i></i><i></i><i></i></span></span>
-            <span class="theme-name">Candy Skies</span><span class="theme-detail">Adventure Time · Land of Ooo</span>
+            <span class="theme-swatch theme-candy-skies" aria-hidden="true"></span>
+            <span><strong>Adventure Time</strong><small>Land of Ooo</small></span>
+          </label>
+          <label class="theme-option review-theme">
+            <input name="theme" type="radio" value="berk">
+            <span class="theme-swatch theme-berk" aria-hidden="true"></span>
+            <span><strong>Berk</strong><small>How to Train Your Dragon</small></span>
           </label>
         </div>
         <div class="setting-lines">
@@ -51,7 +62,7 @@
       <fieldset class="extra-card">
         <legend>Controls</legend>
         <div class="setting-lines">
-          <label class="setting-row"><span>Phone start tab</span><select name="startView"><option value="controls">Remote</option><option value="keyboard">Keys</option><option value="chat">Chat</option></select></label>
+          <label class="setting-row"><span>Phone start tab</span><select name="startView"><option value="controls">Home</option><option value="keyboard">Controls</option><option value="chat">Chat</option></select></label>
           <label class="setting-row slider-setting"><span>Volume step</span><input name="volumeStep" type="range" min="1" max="20" step="1"><output id="volume-step"></output></label>
           <label class="setting-row slider-setting"><span>Skip time</span><input name="seekSeconds" type="range" min="5" max="120" step="1"><output id="seek-seconds"></output></label>
           <label class="setting-row slider-setting"><span>Pointer speed</span><input name="pointerSpeed" type="range" min="50" max="230" step="5"><output id="pointer-speed"></output></label>

@@ -49,6 +49,10 @@ try {
     if ($status.pairingCode -notmatch '^\d{8}$' -or $status.addresses.Count) { throw 'Expected a pairing code and loopback-only server.' }
 
     Assert-Status (Invoke-WebRequest "$base/api/status" -SkipHttpErrorCheck) 401
+    Assert-Status (Invoke-WebRequest "$base/api/portal/remote/status" -SkipHttpErrorCheck) 200
+    Assert-Status (Invoke-WebRequest "$base/api/portal/remote/volume/level" -Method Post -SkipHttpErrorCheck) 403
+    Assert-Status (Invoke-WebRequest "$base/api/portal/remote/volume/level" -Method Post -Headers $writeHeaders -ContentType 'application/json' -Body '{"level":101}' -SkipHttpErrorCheck) 400
+    Assert-Status (Invoke-WebRequest "$tunnel/api/portal/remote/status" -SkipHttpErrorCheck) 403
     Assert-Status (Invoke-WebRequest "$tunnel/") 200
     Assert-Status (Invoke-WebRequest "$tunnel/api/status" -SkipHttpErrorCheck) 401
     Assert-Status (Invoke-WebRequest "$tunnel/portal/" -SkipHttpErrorCheck) 403
