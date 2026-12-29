@@ -20,6 +20,17 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 var options = builder.Configuration.GetSection("PcRemote");
 var port = options.GetValue("Port", 8787);
 if (port is < 1024 or > 65535) throw new InvalidOperationException("PC Remote requires a port between 1024 and 65535.");
+var tunnelPort = options.GetValue<int?>("TunnelPort");
+if (tunnelPort is < 1024 or > 65535 || tunnelPort == port)
+    throw new InvalidOperationException("The tunnel must use a different port between 1024 and 65535.");
+var tunnelHttpsHost = options["TunnelHttpsHost"];
+var tunnelHttpsPeers = options.GetSection("TunnelHttpsPeers").GetChildren()
+    .Select(peer => IPAddress.TryParse(peer.Value, out var address)
+        ? address : throw new InvalidOperationException("Tunnel HTTPS peers must be IP addresses.")).ToHashSet();
+if (tunnelHttpsHost is not null &&
+    (tunnelPort is null || Uri.CheckHostName(tunnelHttpsHost) != UriHostNameType.Dns ||
+        !tunnelHttpsHost.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase) || tunnelHttpsPeers.Count == 0))
+    throw new InvalidOperationException("Tunnel HTTPS requires a tunnel port, a Tailscale hostname, and peer addresses.");
 var dashboard = $"http://127.0.0.1:{port}/portal/";
 using var instance = new Mutex(true, $@"Local\PCRemote-{port}", out var firstInstance);
 if (!firstInstance)
@@ -47,6 +58,8 @@ builder.WebHost.ConfigureKestrel(server =>
     server.AddServerHeader = false;
     server.Limits.MaxRequestBodySize = 4096;
     server.Listen(IPAddress.Loopback, port);
+    if (tunnelPort is int localTunnel)
+        server.Listen(IPAddress.Loopback, localTunnel);
     foreach (var network in networks)
         server.Listen(network.Address, port);
 });
@@ -127,16 +140,30 @@ app.Use(async (context, next) =>
 {
     var request = context.Request;
     var remote = context.Connection.RemoteIpAddress;
-    if (remote is null || request.Host.Port != port || !allowedHosts.Contains(request.Host.Host) ||
+    var requestPort = context.Connection.LocalPort;
+    var viaTunnel = requestPort == tunnelPort;
+    var localHost = request.Host.Host is "127.0.0.1" or "localhost";
+    // Tailscale Serve replaces these headers. Trust them only on the dedicated loopback listener.
+    var viaHttps = viaTunnel && remote is not null && IPAddress.IsLoopback(remote) && tunnelHttpsHost is not null &&
+        string.Equals(request.Host.Host, tunnelHttpsHost, StringComparison.OrdinalIgnoreCase) && (request.Host.Port is null or 443) &&
+        request.Headers["X-Forwarded-Proto"] == "https" &&
+        string.Equals(request.Headers["X-Forwarded-Host"].ToString(), request.Host.Value, StringComparison.OrdinalIgnoreCase) &&
+        !request.Headers.ContainsKey("Tailscale-Funnel-Request") &&
+        IPAddress.TryParse(request.Headers["X-Forwarded-For"].ToString(), out var peer) && tunnelHttpsPeers.Contains(peer);
+    var allowedHost = viaTunnel
+        ? remote is not null && IPAddress.IsLoopback(remote) && (viaHttps || (localHost && request.Host.Port == requestPort))
+        : requestPort == port && request.Host.Port == port && allowedHosts.Contains(request.Host.Host);
+    if (remote is null || !allowedHost ||
         (!IPAddress.IsLoopback(remote) && !networks.Any(network =>
             network.Address.Equals(context.Connection.LocalIpAddress) && network.Contains(remote))))
     {
         context.Response.StatusCode = 403;
         return;
     }
+    if (viaHttps) request.Scheme = "https";
 
     if ((request.Path.StartsWithSegments("/portal") || request.Path.StartsWithSegments("/api/portal")) &&
-        (!IPAddress.IsLoopback(remote) || request.Host.Host is not ("127.0.0.1" or "localhost")))
+        (viaTunnel || !IPAddress.IsLoopback(remote) || !localHost))
     {
         context.Response.StatusCode = 403;
         return;

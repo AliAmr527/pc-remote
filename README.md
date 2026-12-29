@@ -1,6 +1,6 @@
 # PC Remote
 
-Control your Windows PC from your phone over your home Wi-Fi. PC Remote runs in the background on Windows and serves a browser remote you can open in Safari or save to your iPhone’s Home Screen.
+Control your Windows PC from your phone over your home Wi-Fi or a private Tailscale network. PC Remote runs in the background on Windows and serves a browser remote you can open in Safari or save to your iPhone’s Home Screen.
 
 ## Download for Windows 11
 
@@ -62,6 +62,34 @@ dotnet build -c Release
 
 If the phone cannot connect, check the PC’s network profile and the iPhone’s Wi-Fi network. When setting up Windows Firewall, use a private-profile inbound TCP rule for the PC Remote executable, port **8787**, and the local subnet. Guest Wi-Fi can isolate devices. [Windows Firewall guidance](https://learn.microsoft.com/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line)
 
+## Connect from anywhere with Tailscale
+
+This setup uses [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve). Use a PC Remote build with the Tailscale listener. If you downloaded v1.4.0 or older, follow [Build from source](#build-from-source) first.
+
+1. Install [Tailscale](https://tailscale.com/download) on the PC and iPhone and connect them to the same tailnet. In the Tailscale admin console, enable [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). Tailscale publishes the hostname in a public certificate log. The service itself stays private.
+2. On the PC, create or edit `appsettings.json` in the source folder, or beside `PCRemote.exe` for a packaged installation. Merge these fields into the existing `PcRemote` section. Replace the example hostname with the PC’s full Tailscale DNS name, without the final dot. Replace the example addresses with the Tailscale IPv4 and IPv6 addresses of the phone or other devices you want to allow. Find these values on the [Machines page](https://login.tailscale.com/admin/machines). Keep this file local.
+
+   ```json
+   {
+     "PcRemote": {
+       "TunnelPort": 8788,
+       "TunnelHttpsHost": "your-pc.your-tailnet.ts.net",
+       "TunnelHttpsPeers": ["192.0.2.10", "2001:db8::10"]
+     }
+   }
+   ```
+
+3. Restart PC Remote. On the PC, open PowerShell as administrator and run:
+
+   ```powershell
+   tailscale serve --bg --https=443 http://127.0.0.1:8788
+   tailscale serve status
+   ```
+
+4. With Tailscale connected on the iPhone, open the HTTPS URL printed by Serve and pair using the code on the PC dashboard. For an off-network test, turn off Wi-Fi on the iPhone and reopen the link over cellular.
+
+The proxy targets a dedicated loopback listener. PC Remote still requires pairing and keeps the desktop dashboard on the PC. Use Serve for private access and leave router port forwarding off. Keep the PC awake and PC Remote running. To turn off the dedicated HTTPS rule, run `tailscale serve --https=443 off` in an administrator PowerShell.
+
 ## Configure the host
 
 - **Background operation.** Closing the dashboard leaves the server running. To start PC Remote at Windows sign-in, add a shortcut to the built executable in the current user’s Startup folder and set its **Start in** folder to the repository root. Add `--open-dashboard` to a manual shortcut if you want it to open the dashboard after launch.
@@ -87,14 +115,14 @@ dotnet publish -c Release -r win-x64 --self-contained true -o ../pc-remote-win-x
 
 ## Installation and security
 
-PC Remote is built for direct access over your home network. The published app contains no intentional backdoor or cloud relay. The source is public, and the installer ZIP includes the PowerShell setup scripts for inspection.
+PC Remote runs on your Windows PC and supports direct home-network access and private remote access through Tailscale Serve. The published app contains no intentional backdoor or cloud relay. The source is public, and the installer ZIP includes the PowerShell setup scripts for inspection.
 
 - **Installation is per user.** Setup asks before enabling automatic startup. The optional firewall step requires administrator approval and allows PC Remote only on private networks from the local subnet.
 - **Remote control requires pairing.** The dashboard and pairing code are available only on the host PC. Codes expire after ten minutes, attempts are rate-limited, and you can revoke a paired device from the dashboard.
 - **Your files stay on the host.** PC Remote stores chat, notes, and uploaded files locally. Windows DPAPI protects the keys used for remembered pairing.
 - **Official downloads are verifiable.** Each GitHub release lists SHA-256 checksums. Run `Get-FileHash .\PC-Remote-Windows-x64.zip` in PowerShell and compare the result with the published checksum for your download.
 
-The initial public release passed a source secret scan, a dependency advisory check, and tests for pairing, revocation, and dashboard permissions. These checks reduce risk. Phone traffic still uses unencrypted HTTP, so use PC Remote on **trusted local networks**, keep port forwarding off, and pair only devices you trust. [Security policy and private reporting](SECURITY.md)
+The initial public release passed a source secret scan, a dependency advisory check, and tests for pairing, revocation, and dashboard permissions. These checks reduce risk. Use the direct HTTP link on **trusted local networks** and the private HTTPS link for remote access. Pair only devices you trust. [Security policy and private reporting](SECURITY.md)
 
 ## Contributing
 
